@@ -15,9 +15,11 @@ use NCU\Calendar\Conference\ConferenceFeature;
 use NCU\Calendar\Conference\ConferenceLink;
 use NCU\Calendar\Conference\Exceptions\ConferenceException;
 use NCU\Calendar\Conference\IConferenceProvider;
+use OCA\CiscoMeetingServer\AppInfo\Application;
 use OCA\CiscoMeetingServer\Service\CallBridgeClient;
 use OCP\AppFramework\Services\IAppConfig;
 use OCP\IL10N;
+use OCP\IURLGenerator;
 use OCP\IUser;
 use Psr\Log\LoggerInterface;
 
@@ -28,6 +30,7 @@ class ConferenceProvider implements IConferenceProvider {
 		private IAppConfig $appConfig,
 		private CallBridgeClient $client,
 		private IL10N $l10n,
+		private IURLGenerator $urlGenerator,
 		private LoggerInterface $logger,
 	) {
 	}
@@ -38,6 +41,10 @@ class ConferenceProvider implements IConferenceProvider {
 
 	public function getName(): string {
 		return 'Cisco Meeting Server';
+	}
+
+	public function getIconUrl(): string {
+		return $this->urlGenerator->getAbsoluteURL($this->urlGenerator->imagePath(Application::APP_ID, 'app-dark.svg'));
 	}
 
 	public function isAvailableForUser(IUser $user): bool {
