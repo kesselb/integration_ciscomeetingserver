@@ -33,6 +33,7 @@ class Admin implements IDelegatedSettings {
 			'apiUser' => $this->appConfig->getAppValueString(ConfigLexicon::API_USER, lazy: true),
 			'hasPassword' => $this->appConfig->getAppValueString(ConfigLexicon::API_PASSWORD, lazy: true) !== '',
 			'webBridgeUrl' => $this->appConfig->getAppValueString(ConfigLexicon::WEB_BRIDGE_URL),
+			'displayName' => $this->appConfig->getAppValueString(ConfigLexicon::DISPLAY_NAME),
 			'verifyTls' => $this->appConfig->getAppValueBool(ConfigLexicon::VERIFY_TLS, true, lazy: true),
 		]);
 

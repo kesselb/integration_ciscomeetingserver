@@ -23,6 +23,8 @@ use OCP\IL10N;
 use OCP\IRequest;
 
 class SettingsController extends OCSController {
+	private const DISPLAY_NAME_MAX_LENGTH = 64;
+
 	public function __construct(
 		IRequest $request,
 		private IAppConfig $appConfig,
@@ -41,12 +43,17 @@ class SettingsController extends OCSController {
 	 * @param string $webBridgeUrl Base URL of the web app
 	 * @param bool $verifyTls Verify the TLS certificate of the Call Bridge API
 	 * @param bool $enabled Offer meetings in the calendar
+	 * @param string $displayName Name users see in the calendar, empty for the default
 	 */
 	#[ApiRoute(verb: 'PUT', url: '/settings')]
 	#[AuthorizedAdminSetting(settings: Admin::class)]
-	public function save(string $apiUrl, string $apiUser, ?string $apiPassword, string $webBridgeUrl, bool $verifyTls, bool $enabled): DataResponse {
+	public function save(string $apiUrl, string $apiUser, ?string $apiPassword, string $webBridgeUrl, bool $verifyTls, bool $enabled, string $displayName = ''): DataResponse {
 		if (!$this->isValidUrl($apiUrl) || !$this->isValidUrl($webBridgeUrl)) {
 			return new DataResponse(['message' => $this->l10n->t('Please enter valid http(s) URLs.')], Http::STATUS_BAD_REQUEST);
+		}
+		$displayName = trim($displayName);
+		if (mb_strlen($displayName) > self::DISPLAY_NAME_MAX_LENGTH) {
+			return new DataResponse(['message' => $this->l10n->t('The display name must not be longer than %d characters.', [self::DISPLAY_NAME_MAX_LENGTH])], Http::STATUS_BAD_REQUEST);
 		}
 
 		if ($apiPassword === null && $apiUrl !== $this->appConfig->getAppValueString(ConfigLexicon::API_URL)) {
@@ -61,6 +68,7 @@ class SettingsController extends OCSController {
 		$this->appConfig->setAppValueString(ConfigLexicon::WEB_BRIDGE_URL, $webBridgeUrl);
 		$this->appConfig->setAppValueBool(ConfigLexicon::VERIFY_TLS, $verifyTls, lazy: true);
 		$this->appConfig->setAppValueBool(ConfigLexicon::ENABLED, $enabled);
+		$this->appConfig->setAppValueString(ConfigLexicon::DISPLAY_NAME, $displayName);
 
 		return new DataResponse([]);
 	}

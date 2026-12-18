@@ -18,6 +18,7 @@ interface AdminConfig {
 	hasPassword: boolean
 	webBridgeUrl: string
 	verifyTls: boolean
+	displayName: string
 }
 
 const APP_ID = 'integration_ciscomeetingserver'
@@ -60,6 +61,7 @@ async function save(): Promise<void> {
 			webBridgeUrl: config.value.webBridgeUrl,
 			verifyTls: config.value.verifyTls,
 			enabled: config.value.enabled,
+			displayName: config.value.displayName,
 		})
 		config.value.hasPassword = password.value !== '' || (config.value.hasPassword && config.value.apiUrl === savedApiUrl.value)
 		savedApiUrl.value = config.value.apiUrl
@@ -123,6 +125,12 @@ async function test(): Promise<void> {
 				:label="t(APP_ID, 'Web app URL')"
 				placeholder="https://join.example.com"
 				:helper-text="t(APP_ID, 'Address guests join meetings from')" />
+			<NcTextField
+				v-model="config.displayName"
+				:label="t(APP_ID, 'Display name')"
+				placeholder="Cisco Meeting Server"
+				:maxlength="64"
+				:helper-text="t(APP_ID, 'Name users see in the calendar')" />
 			<NcCheckboxRadioSwitch v-model="config.verifyTls" type="switch">
 				{{ t(APP_ID, 'Verify TLS certificate of the API') }}
 			</NcCheckboxRadioSwitch>

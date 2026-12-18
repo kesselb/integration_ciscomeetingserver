@@ -74,6 +74,26 @@ class SettingsControllerTest extends TestCase {
 		$this->assertSame('', $values[ConfigLexicon::API_PASSWORD]);
 	}
 
+	public function testSaveTrimsDisplayName(): void {
+		$values = [];
+		$this->appConfig->method('setAppValueString')->willReturnCallback(function (string $key, string $value) use (&$values): bool {
+			$values[$key] = $value;
+			return true;
+		});
+
+		$this->controller->save(self::SAVED_URL, 'apiuser', null, 'https://join.example.com', true, true, '  ACME Video ');
+
+		$this->assertSame('ACME Video', $values[ConfigLexicon::DISPLAY_NAME]);
+	}
+
+	public function testSaveRejectsLongDisplayName(): void {
+		$this->appConfig->expects($this->never())->method('setAppValueString');
+
+		$response = $this->controller->save(self::SAVED_URL, 'apiuser', null, 'https://join.example.com', true, true, str_repeat('a', 65));
+
+		$this->assertSame(Http::STATUS_BAD_REQUEST, $response->getStatus());
+	}
+
 	public function testTestDoesNotSendSavedPasswordToAnotherHost(): void {
 		$this->client->expects($this->never())->method('get');
 

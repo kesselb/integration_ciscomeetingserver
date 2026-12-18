@@ -40,7 +40,8 @@ class ConferenceProvider implements IConferenceProvider {
 	}
 
 	public function getName(): string {
-		return 'Cisco Meeting Server';
+		$name = $this->appConfig->getAppValueString(ConfigLexicon::DISPLAY_NAME);
+		return $name !== '' ? $name : 'Cisco Meeting Server';
 	}
 
 	public function getIconUrl(): string {

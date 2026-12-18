@@ -31,6 +31,7 @@ class ConferenceProviderTest extends TestCase {
 	private IClient&MockObject $client;
 	private ConferenceProvider $provider;
 	private bool $enabled = true;
+	private string $displayName = '';
 
 	protected function setUp(): void {
 		$this->appConfig = $this->createMock(IAppConfig::class);
@@ -49,6 +50,7 @@ class ConferenceProviderTest extends TestCase {
 			[ConfigLexicon::API_USER, '', true, 'apiuser'],
 			[ConfigLexicon::API_PASSWORD, '', true, 'secret'],
 			[ConfigLexicon::WEB_BRIDGE_URL, '', false, $webBridgeUrl],
+			[ConfigLexicon::DISPLAY_NAME, '', false, $this->displayName],
 		]);
 		$this->appConfig->method('getAppValueBool')->willReturnMap([
 			[ConfigLexicon::ENABLED, false, false, $this->enabled],
@@ -61,6 +63,19 @@ class ConferenceProviderTest extends TestCase {
 		$response->method('getHeader')->with('Location')->willReturn($location);
 		$response->method('getBody')->willReturn($body);
 		return $response;
+	}
+
+	public function testNameDefaultsToProductName(): void {
+		$this->configure('', '');
+
+		$this->assertSame('Cisco Meeting Server', $this->provider->getName());
+	}
+
+	public function testNameUsesDisplayName(): void {
+		$this->displayName = 'ACME Video';
+		$this->configure('', '');
+
+		$this->assertSame('ACME Video', $this->provider->getName());
 	}
 
 	public function testAvailableOnlyWhenConfigured(): void {

@@ -18,6 +18,7 @@ occ config:app:set integration_ciscomeetingserver api_user --value=nextcloud
 occ config:app:set integration_ciscomeetingserver api_password --value=…
 occ config:app:set integration_ciscomeetingserver web_bridge_url --value=https://join.example.com
 occ config:app:set integration_ciscomeetingserver conferences_enabled --value=true
+occ config:app:set integration_ciscomeetingserver display_name --value="ACME Video" # optional
 # Only for self-signed certificates
 occ config:app:set integration_ciscomeetingserver verify_tls --value=false
 ```

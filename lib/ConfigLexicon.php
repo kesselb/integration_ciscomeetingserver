@@ -22,6 +22,7 @@ class ConfigLexicon implements ILexicon {
 	public const API_PASSWORD = 'api_password';
 	public const WEB_BRIDGE_URL = 'web_bridge_url';
 	public const VERIFY_TLS = 'verify_tls';
+	public const DISPLAY_NAME = 'display_name';
 
 	public function getStrictness(): Strictness {
 		return Strictness::NOTICE;
@@ -34,6 +35,7 @@ class ConfigLexicon implements ILexicon {
 			new Entry(self::API_USER, ValueType::STRING, '', 'API user created with "user add <name> api" on the MMP', lazy: true),
 			new Entry(self::API_PASSWORD, ValueType::STRING, '', 'Password of the API user', lazy: true, flags: IAppConfig::FLAG_SENSITIVE),
 			new Entry(self::WEB_BRIDGE_URL, ValueType::STRING, '', 'Base URL of the web app guests join from, e.g. https://join.example.com'),
+			new Entry(self::DISPLAY_NAME, ValueType::STRING, '', 'Name users see in the calendar, empty for "Cisco Meeting Server"'),
 			new Entry(self::VERIFY_TLS, ValueType::BOOL, true, 'Verify the TLS certificate of the Call Bridge API', lazy: true),
 		];
 	}
