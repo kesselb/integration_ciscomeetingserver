@@ -16,7 +16,7 @@ use OCP\Config\ValueType;
 use OCP\IAppConfig;
 
 class ConfigLexicon implements ILexicon {
-	public const ENABLED = 'enabled';
+	public const ENABLED = 'conferences_enabled';
 	public const API_URL = 'api_url';
 	public const API_USER = 'api_user';
 	public const API_PASSWORD = 'api_password';
