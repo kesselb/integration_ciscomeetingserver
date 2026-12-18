@@ -15,9 +15,11 @@ use OCP\IDateTimeZone;
 use OCP\IL10N;
 use OCP\IUser;
 use OCP\L10N\IFactory;
+use OCP\Mail\EMailDetails;
 use OCP\Mail\IEMailTemplate;
 use OCP\Mail\IMailer;
 use OCP\Mail\IMessage;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 
@@ -36,7 +38,12 @@ class HostLinkMailerTest extends TestCase {
 
 		$l10n = $this->createMock(IL10N::class);
 		$l10n->method('t')->willReturnCallback(fn (string $text, array $parameters = []): string => vsprintf($text, $parameters));
-		$l10n->method('l')->willReturn('formatted');
+		$l10n->method('l')->willReturnCallback(fn (string $type, \DateTimeInterface $time, array $options): string => $time->format(match ($options['width']) {
+			'full' => 'l, F j, Y',
+			'short' => 'g:i A',
+			'~MMM' => 'M',
+			'~d' => 'j',
+		}));
 		$l10nFactory = $this->createMock(IFactory::class);
 		$l10nFactory->method('getUserLanguage')->willReturn('de');
 		$l10nFactory->method('get')->willReturn($l10n);
@@ -69,5 +76,27 @@ class HostLinkMailerTest extends TestCase {
 
 		$details = new ConferenceDetails('Planning', new \DateTimeImmutable('2027-01-14 09:00 UTC'), new \DateTimeImmutable('2027-01-14 10:30 UTC'));
 		$this->assertTrue($this->hostLinkMailer->send($this->user('alice@example.com'), $details, 'https://host', 'https://guest'));
+	}
+
+	public static function dataWhen(): array {
+		return [
+			'one day' => ['2027-01-14 09:00 UTC', '2027-01-14 10:30 UTC', 'Thursday, January 14, 2027, 10:00 AM – 11:30 AM (Europe/Berlin)'],
+			'across midnight in the user time zone' => ['2027-01-14 21:00 UTC', '2027-01-15 00:00 UTC', 'Thursday, January 14, 2027, 10:00 PM – Friday, January 15, 2027, 1:00 AM (Europe/Berlin)'],
+			'no end' => ['2027-01-14 09:00 UTC', null, 'Thursday, January 14, 2027, 10:00 AM (Europe/Berlin)'],
+		];
+	}
+
+	#[DataProvider('dataWhen')]
+	public function testWhenIsAbsoluteWithTimeZone(string $start, ?string $end, string $expected): void {
+		$card = null;
+		$this->template->method('addBodyDetails')->willReturnCallback(function (EMailDetails $details) use (&$card): void {
+			$card = $details;
+		});
+
+		$this->hostLinkMailer->send($this->user('alice@example.com'), new ConferenceDetails('Planning', new \DateTimeImmutable($start), $end === null ? null : new \DateTimeImmutable($end)), 'https://host', 'https://guest');
+
+		$this->assertInstanceOf(EMailDetails::class, $card);
+		$this->assertSame('When', $card->getRows()[0]->getLabel());
+		$this->assertSame($expected, $card->getRows()[0]->getParts()[0]['text']);
 	}
 }

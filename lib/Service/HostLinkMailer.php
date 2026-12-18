@@ -71,16 +71,26 @@ class HostLinkMailer {
 		if ($details->start !== null) {
 			$timeZone = $this->dateTimeZone->getTimeZone($details->start->getTimestamp(), $user->getUID());
 			$start = $details->start->setTimezone($timeZone);
-			$when = (string)$l->l('time', $start, ['width' => 'short']);
-			if ($details->end !== null) {
-				$when .= ' – ' . $l->l('time', $details->end->setTimezone($timeZone), ['width' => 'short']);
-			}
-
-			$card->setSubtitle((string)$l->l('date', $start, ['width' => 'full']))
-				->setDateBadge((string)$l->l('date', $start, ['width' => '~MMM']), (string)$l->l('date', $start, ['width' => '~d']));
-			$card->addRow($l->t('When'))->text($when);
+			$card->setDateBadge((string)$l->l('date', $start, ['width' => '~MMM']), (string)$l->l('date', $start, ['width' => '~d']));
+			$card->addRow($l->t('When'))->text($this->when($l, $start, $details->end?->setTimezone($timeZone), $timeZone->getName()));
 		}
 		$card->addRow($l->t('Guest link'))->link($guestUrl, $guestUrl);
 		return $card;
+	}
+
+	private function when(IL10N $l, \DateTimeImmutable $start, ?\DateTimeImmutable $end, string $timeZone): string {
+		$date = fn (\DateTimeImmutable $time): string => (string)$l->l('date', $time, ['width' => 'full']);
+		$time = fn (\DateTimeImmutable $time): string => (string)$l->l('time', $time, ['width' => 'short']);
+
+		if ($end === null) {
+			// TRANSLATORS Start of a meeting, e.g. "Thursday, January 14, 2027, 10:00 AM (Europe/Berlin)"
+			return $l->t('%1$s, %2$s (%3$s)', [$date($start), $time($start), $timeZone]);
+		}
+		if ($start->format('Y-m-d') === $end->format('Y-m-d')) {
+			// TRANSLATORS Meeting on one day, e.g. "Thursday, January 14, 2027, 10:00 AM – 11:30 AM (Europe/Berlin)"
+			return $l->t('%1$s, %2$s – %3$s (%4$s)', [$date($start), $time($start), $time($end), $timeZone]);
+		}
+		// TRANSLATORS Meeting across days, e.g. "Thursday, January 14, 2027, 10:00 PM – Friday, January 15, 2027, 1:00 AM (Europe/Berlin)"
+		return $l->t('%1$s, %2$s – %3$s, %4$s (%5$s)', [$date($start), $time($start), $date($end), $time($end), $timeZone]);
 	}
 }
