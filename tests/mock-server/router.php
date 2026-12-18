@@ -49,7 +49,7 @@ if (($_SERVER['PHP_AUTH_USER'] ?? '') !== (getenv('CMS_MOCK_USER') ?: 'admin')
 }
 
 if ($method === 'GET' && $path === '/api/v1/system/status') {
-	reply(200, '<status><softwareVersion>3.12 (mock)</softwareVersion><uptimeSeconds>42</uptimeSeconds><activated>true</activated></status>');
+	reply(200, '<status><softwareVersion>4.0 (mock)</softwareVersion><uptimeSeconds>42</uptimeSeconds><activated>true</activated></status>');
 } elseif ($method === 'POST' && $path === '/api/v1/coSpaces') {
 	$id = vsprintf('%s%s-%s-%s-%s-%s%s%s', str_split(bin2hex(random_bytes(16)), 4));
 	$coSpaces[$id] = [
