@@ -1,0 +1,58 @@
+<?php
+
+declare(strict_types=1);
+
+/**
+ * SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
+ * SPDX-License-Identifier: AGPL-3.0-or-later
+ */
+
+namespace OCA\CiscoMeetingServer\Settings;
+
+use OCA\CiscoMeetingServer\AppInfo\Application;
+use OCA\CiscoMeetingServer\ConfigLexicon;
+use OCP\AppFramework\Http\TemplateResponse;
+use OCP\AppFramework\Services\IAppConfig;
+use OCP\AppFramework\Services\IInitialState;
+use OCP\IL10N;
+use OCP\Settings\IDelegatedSettings;
+use OCP\Util;
+
+class Admin implements IDelegatedSettings {
+	public function __construct(
+		private IAppConfig $appConfig,
+		private IInitialState $initialState,
+		private IL10N $l10n,
+	) {
+	}
+
+	public function getForm(): TemplateResponse {
+		$this->initialState->provideInitialState('admin-config', [
+			'apiUrl' => $this->appConfig->getAppValueString(ConfigLexicon::API_URL),
+			'apiUser' => $this->appConfig->getAppValueString(ConfigLexicon::API_USER, lazy: true),
+			'hasPassword' => $this->appConfig->getAppValueString(ConfigLexicon::API_PASSWORD, lazy: true) !== '',
+			'webBridgeUrl' => $this->appConfig->getAppValueString(ConfigLexicon::WEB_BRIDGE_URL),
+			'verifyTls' => $this->appConfig->getAppValueBool(ConfigLexicon::VERIFY_TLS, true, lazy: true),
+		]);
+
+		Util::addScript(Application::APP_ID, Application::APP_ID . '-settings-admin');
+		Util::addStyle(Application::APP_ID, Application::APP_ID . '-settings-admin');
+		return new TemplateResponse(Application::APP_ID, 'settings-admin', renderAs: '');
+	}
+
+	public function getSection(): string {
+		return 'groupware';
+	}
+
+	public function getPriority(): int {
+		return 50;
+	}
+
+	public function getName(): ?string {
+		return $this->l10n->t('Cisco Meeting Server');
+	}
+
+	public function getAuthorizedAppConfig(): array {
+		return [];
+	}
+}

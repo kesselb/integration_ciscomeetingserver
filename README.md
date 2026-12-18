@@ -1,0 +1,32 @@
+<!--
+  - SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
+  - SPDX-License-Identifier: AGPL-3.0-or-later
+-->
+# Cisco Meeting Server integration
+
+Create a Cisco Meeting Server space from the Nextcloud Calendar event editor and add its join link to the event. Needs Nextcloud 36.
+
+## Configuration
+
+Create an API user on the MMP (`user add <name> api`) and enter it under *Administration settings → Groupware → Cisco Meeting Server*. The section can be delegated to other groups. *Test connection* checks the values in the form before saving.
+
+The same settings via occ:
+
+```bash
+occ config:app:set integration_ciscomeetingserver api_url --value=https://cms.example.com:445
+occ config:app:set integration_ciscomeetingserver api_user --value=nextcloud
+occ config:app:set integration_ciscomeetingserver api_password --value=…
+occ config:app:set integration_ciscomeetingserver web_bridge_url --value=https://join.example.com
+# Only for self-signed certificates
+occ config:app:set integration_ciscomeetingserver verify_tls --value=false
+```
+
+The calendar shows "Add Cisco Meeting Server meeting" once `api_url` and `web_bridge_url` are set.
+
+## Commands
+
+```bash
+occ integration_ciscomeetingserver:test                  # check the saved connection
+occ integration_ciscomeetingserver:create <user> <title> # create a coSpace like the calendar does
+occ integration_ciscomeetingserver:delete <coSpace id>
+```
