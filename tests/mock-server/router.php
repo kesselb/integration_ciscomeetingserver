@@ -8,14 +8,14 @@ declare(strict_types=1);
  */
 
 /*
- * Disco Meeting Server: a mock of the Call Bridge API calls this app makes, for the PHP built-in server:
+ * Mock of the Call Bridge API calls this app makes, for the PHP built-in server:
  *
- *   php -S 0.0.0.0:8445 tests/disco-meeting-server/router.php
+ *   php -S 0.0.0.0:8445 tests/mock-server/router.php
  *
  * Credentials: CMS_MOCK_USER / CMS_MOCK_PASSWORD, admin / admin by default.
  */
 
-$store = sys_get_temp_dir() . '/disco-meeting-server.json';
+$store = sys_get_temp_dir() . '/cms-mock-cospaces.json';
 $coSpaces = is_file($store) ? json_decode((string)file_get_contents($store), true) : [];
 
 function reply(int $status, string $xml = ''): void {
@@ -37,19 +37,19 @@ error_log("$method $path");
 if ($method === 'GET' && preg_match('#^/meeting/([^/]+)$#', $path, $m)) {
 	$found = array_filter($coSpaces, fn (array $s): bool => $s['callId'] === $m[1] && $s['secret'] === ($_GET['secret'] ?? ''));
 	http_response_code($found === [] ? 404 : 200);
-	echo $found === [] ? 'No such meeting' : 'Welcome to Disco Meeting Server: ' . htmlspecialchars(reset($found)['name']);
+	echo $found === [] ? 'No such meeting' : 'Joined mock meeting ' . htmlspecialchars(reset($found)['name']);
 	return;
 }
 
 if (($_SERVER['PHP_AUTH_USER'] ?? '') !== (getenv('CMS_MOCK_USER') ?: 'admin')
 	|| ($_SERVER['PHP_AUTH_PW'] ?? '') !== (getenv('CMS_MOCK_PASSWORD') ?: 'admin')) {
-	header('WWW-Authenticate: Basic realm="Disco Meeting Server"');
+	header('WWW-Authenticate: Basic realm="mock"');
 	reply(401);
 	return;
 }
 
 if ($method === 'GET' && $path === '/api/v1/system/status') {
-	reply(200, '<status><softwareVersion>3.12 (Disco Meeting Server)</softwareVersion><uptimeSeconds>42</uptimeSeconds><activated>true</activated></status>');
+	reply(200, '<status><softwareVersion>3.12 (mock)</softwareVersion><uptimeSeconds>42</uptimeSeconds><activated>true</activated></status>');
 } elseif ($method === 'POST' && $path === '/api/v1/coSpaces') {
 	$id = vsprintf('%s%s-%s-%s-%s-%s%s%s', str_split(bin2hex(random_bytes(16)), 4));
 	$coSpaces[$id] = [

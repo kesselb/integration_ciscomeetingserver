@@ -33,16 +33,16 @@ occ integration_ciscomeetingserver:create <user> <title> # create a coSpace like
 occ integration_ciscomeetingserver:delete <coSpace id>
 ```
 
-## Disco Meeting Server (mock)
+## Mock server
 
-`tests/disco-meeting-server/router.php` mocks the Call Bridge API calls of this app for manual testing without a Cisco Meeting Server:
+`tests/mock-server/router.php` mocks the Call Bridge API calls of this app for manual testing without a Cisco Meeting Server:
 
 ```bash
-php -S 127.0.0.1:8445 tests/disco-meeting-server/router.php
+php -S 127.0.0.1:8445 tests/mock-server/router.php
 occ config:app:set integration_ciscomeetingserver api_url --value=http://127.0.0.1:8445
 occ config:app:set integration_ciscomeetingserver api_user --value=admin
 occ config:app:set integration_ciscomeetingserver api_password --value=admin
 occ config:app:set integration_ciscomeetingserver web_bridge_url --value=http://127.0.0.1:8445
 ```
 
-Join links open a plain page from Disco Meeting Server.
+Join links open a plain page from the mock.
