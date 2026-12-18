@@ -12,6 +12,7 @@ import { NcButton, NcCheckboxRadioSwitch, NcNoteCard, NcPasswordField, NcSetting
 import { ref } from 'vue'
 
 interface AdminConfig {
+	enabled: boolean
 	apiUrl: string
 	apiUser: string
 	hasPassword: boolean
@@ -58,6 +59,7 @@ async function save(): Promise<void> {
 			apiPassword: passwordToSend(),
 			webBridgeUrl: config.value.webBridgeUrl,
 			verifyTls: config.value.verifyTls,
+			enabled: config.value.enabled,
 		})
 		config.value.hasPassword = password.value !== '' || (config.value.hasPassword && config.value.apiUrl === savedApiUrl.value)
 		savedApiUrl.value = config.value.apiUrl
@@ -123,6 +125,9 @@ async function test(): Promise<void> {
 				:helper-text="t(APP_ID, 'Address guests join meetings from')" />
 			<NcCheckboxRadioSwitch v-model="config.verifyTls" type="switch">
 				{{ t(APP_ID, 'Verify TLS certificate of the API') }}
+			</NcCheckboxRadioSwitch>
+			<NcCheckboxRadioSwitch v-model="config.enabled" type="switch">
+				{{ t(APP_ID, 'Offer meetings in the calendar') }}
 			</NcCheckboxRadioSwitch>
 			<NcNoteCard v-if="result" :type="result.type" :text="result.message" />
 			<div class="cms-settings__actions">

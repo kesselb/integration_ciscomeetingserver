@@ -28,6 +28,7 @@ class Admin implements IDelegatedSettings {
 
 	public function getForm(): TemplateResponse {
 		$this->initialState->provideInitialState('admin-config', [
+			'enabled' => $this->appConfig->getAppValueBool(ConfigLexicon::ENABLED),
 			'apiUrl' => $this->appConfig->getAppValueString(ConfigLexicon::API_URL),
 			'apiUser' => $this->appConfig->getAppValueString(ConfigLexicon::API_USER, lazy: true),
 			'hasPassword' => $this->appConfig->getAppValueString(ConfigLexicon::API_PASSWORD, lazy: true) !== '',

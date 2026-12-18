@@ -41,7 +41,9 @@ class ConferenceProvider implements IConferenceProvider {
 	}
 
 	public function isAvailableForUser(IUser $user): bool {
-		return $this->appConfig->getAppValueString(ConfigLexicon::API_URL) !== '' && $this->webBridgeUrl() !== '';
+		return $this->appConfig->getAppValueBool(ConfigLexicon::ENABLED)
+			&& $this->appConfig->getAppValueString(ConfigLexicon::API_URL) !== ''
+			&& $this->webBridgeUrl() !== '';
 	}
 
 	public function createConference(IUser $organizer, ConferenceDetails $details): Conference {

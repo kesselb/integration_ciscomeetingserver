@@ -45,7 +45,7 @@ class SettingsControllerTest extends TestCase {
 	public function testSaveRejectsInvalidUrls(): void {
 		$this->appConfig->expects($this->never())->method('setAppValueString');
 
-		$response = $this->controller->save('ftp://cms.example.com', 'apiuser', null, 'https://join.example.com', true);
+		$response = $this->controller->save('ftp://cms.example.com', 'apiuser', null, 'https://join.example.com', true, true);
 
 		$this->assertSame(Http::STATUS_BAD_REQUEST, $response->getStatus());
 	}
@@ -57,7 +57,7 @@ class SettingsControllerTest extends TestCase {
 			return true;
 		});
 
-		$this->controller->save(self::SAVED_URL, 'apiuser', null, 'https://join.example.com', true);
+		$this->controller->save(self::SAVED_URL, 'apiuser', null, 'https://join.example.com', true, true);
 
 		$this->assertNotContains(ConfigLexicon::API_PASSWORD, $keys);
 	}
@@ -69,7 +69,7 @@ class SettingsControllerTest extends TestCase {
 			return true;
 		});
 
-		$this->controller->save('https://other.example.com', 'apiuser', null, 'https://join.example.com', true);
+		$this->controller->save('https://other.example.com', 'apiuser', null, 'https://join.example.com', true, true);
 
 		$this->assertSame('', $values[ConfigLexicon::API_PASSWORD]);
 	}

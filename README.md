@@ -17,11 +17,12 @@ occ config:app:set integration_ciscomeetingserver api_url --value=https://cms.ex
 occ config:app:set integration_ciscomeetingserver api_user --value=nextcloud
 occ config:app:set integration_ciscomeetingserver api_password --value=…
 occ config:app:set integration_ciscomeetingserver web_bridge_url --value=https://join.example.com
+occ config:app:set integration_ciscomeetingserver enabled --value=true
 # Only for self-signed certificates
 occ config:app:set integration_ciscomeetingserver verify_tls --value=false
 ```
 
-The calendar shows "Add Cisco Meeting Server meeting" once `api_url` and `web_bridge_url` are set.
+The calendar offers Cisco Meeting Server meetings once `enabled` is on and `api_url` and `web_bridge_url` are set.
 
 ## Commands
 

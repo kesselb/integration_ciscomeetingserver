@@ -29,6 +29,7 @@ class ConferenceProviderTest extends TestCase {
 	private IAppConfig&MockObject $appConfig;
 	private IClient&MockObject $client;
 	private ConferenceProvider $provider;
+	private bool $enabled = true;
 
 	protected function setUp(): void {
 		$this->appConfig = $this->createMock(IAppConfig::class);
@@ -48,7 +49,10 @@ class ConferenceProviderTest extends TestCase {
 			[ConfigLexicon::API_PASSWORD, '', true, 'secret'],
 			[ConfigLexicon::WEB_BRIDGE_URL, '', false, $webBridgeUrl],
 		]);
-		$this->appConfig->method('getAppValueBool')->willReturn(true);
+		$this->appConfig->method('getAppValueBool')->willReturnMap([
+			[ConfigLexicon::ENABLED, false, false, $this->enabled],
+			[ConfigLexicon::VERIFY_TLS, true, true, true],
+		]);
 	}
 
 	private function response(string $location = '', string $body = ''): IResponse&MockObject {
@@ -62,6 +66,19 @@ class ConferenceProviderTest extends TestCase {
 		$this->configure('https://cms.example.com:445', '');
 
 		$this->assertFalse($this->provider->isAvailableForUser($this->createMock(IUser::class)));
+	}
+
+	public function testAvailableOnlyWhenEnabled(): void {
+		$this->enabled = false;
+		$this->configure('https://cms.example.com:445', 'https://join.example.com');
+
+		$this->assertFalse($this->provider->isAvailableForUser($this->createMock(IUser::class)));
+	}
+
+	public function testAvailableWhenEnabledAndConfigured(): void {
+		$this->configure('https://cms.example.com:445', 'https://join.example.com');
+
+		$this->assertTrue($this->provider->isAvailableForUser($this->createMock(IUser::class)));
 	}
 
 	public function testCreatesCoSpaceAndReturnsJoinLink(): void {

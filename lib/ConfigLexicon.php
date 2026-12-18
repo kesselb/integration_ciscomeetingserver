@@ -16,6 +16,7 @@ use OCP\Config\ValueType;
 use OCP\IAppConfig;
 
 class ConfigLexicon implements ILexicon {
+	public const ENABLED = 'enabled';
 	public const API_URL = 'api_url';
 	public const API_USER = 'api_user';
 	public const API_PASSWORD = 'api_password';
@@ -28,6 +29,7 @@ class ConfigLexicon implements ILexicon {
 
 	public function getAppConfigs(): array {
 		return [
+			new Entry(self::ENABLED, ValueType::BOOL, false, 'Offer Cisco Meeting Server meetings in the calendar'),
 			new Entry(self::API_URL, ValueType::STRING, '', 'Base URL of the Call Bridge API, e.g. https://cms.example.com:445'),
 			new Entry(self::API_USER, ValueType::STRING, '', 'API user created with "user add <name> api" on the MMP', lazy: true),
 			new Entry(self::API_PASSWORD, ValueType::STRING, '', 'Password of the API user', lazy: true, flags: IAppConfig::FLAG_SENSITIVE),

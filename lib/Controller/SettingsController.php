@@ -40,10 +40,11 @@ class SettingsController extends OCSController {
 	 * @param string|null $apiPassword Password of the API user, null to keep the saved one unless the URL changes
 	 * @param string $webBridgeUrl Base URL of the web app
 	 * @param bool $verifyTls Verify the TLS certificate of the Call Bridge API
+	 * @param bool $enabled Offer meetings in the calendar
 	 */
 	#[ApiRoute(verb: 'PUT', url: '/settings')]
 	#[AuthorizedAdminSetting(settings: Admin::class)]
-	public function save(string $apiUrl, string $apiUser, ?string $apiPassword, string $webBridgeUrl, bool $verifyTls): DataResponse {
+	public function save(string $apiUrl, string $apiUser, ?string $apiPassword, string $webBridgeUrl, bool $verifyTls, bool $enabled): DataResponse {
 		if (!$this->isValidUrl($apiUrl) || !$this->isValidUrl($webBridgeUrl)) {
 			return new DataResponse(['message' => $this->l10n->t('Please enter valid http(s) URLs.')], Http::STATUS_BAD_REQUEST);
 		}
@@ -59,6 +60,7 @@ class SettingsController extends OCSController {
 		}
 		$this->appConfig->setAppValueString(ConfigLexicon::WEB_BRIDGE_URL, $webBridgeUrl);
 		$this->appConfig->setAppValueBool(ConfigLexicon::VERIFY_TLS, $verifyTls, lazy: true);
+		$this->appConfig->setAppValueBool(ConfigLexicon::ENABLED, $enabled);
 
 		return new DataResponse([]);
 	}
