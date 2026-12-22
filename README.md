@@ -43,6 +43,7 @@ occ config:app:set integration_ciscomeetingserver api_url --value=http://127.0.0
 occ config:app:set integration_ciscomeetingserver api_user --value=admin
 occ config:app:set integration_ciscomeetingserver api_password --value=admin
 occ config:app:set integration_ciscomeetingserver web_bridge_url --value=http://127.0.0.1:8445
+occ config:app:set integration_ciscomeetingserver conferences_enabled --value=true
 ```
 
 Join links open a plain page from the mock.
