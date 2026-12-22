@@ -14,8 +14,12 @@ use NCU\Calendar\Conference\ConferenceFeature;
 use NCU\Calendar\Conference\Exceptions\ConferenceException;
 use OCA\CiscoMeetingServer\ConferenceProvider;
 use OCA\CiscoMeetingServer\ConfigLexicon;
+use OCA\CiscoMeetingServer\Db\Room;
+use OCA\CiscoMeetingServer\Db\RoomMapper;
 use OCA\CiscoMeetingServer\Service\CallBridgeClient;
+use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\AppFramework\Services\IAppConfig;
+use OCP\AppFramework\Utility\ITimeFactory;
 use OCP\Http\Client\IClient;
 use OCP\Http\Client\IClientService;
 use OCP\Http\Client\IResponse;
@@ -29,6 +33,8 @@ use Psr\Log\LoggerInterface;
 class ConferenceProviderTest extends TestCase {
 	private IAppConfig&MockObject $appConfig;
 	private IClient&MockObject $client;
+	private RoomMapper&MockObject $roomMapper;
+	private IUser&MockObject $user;
 	private ConferenceProvider $provider;
 	private bool $enabled = true;
 	private string $displayName = '';
@@ -41,7 +47,13 @@ class ConferenceProviderTest extends TestCase {
 		$l10n = $this->createMock(IL10N::class);
 		$l10n->method('t')->willReturnArgument(0);
 
-		$this->provider = new ConferenceProvider($this->appConfig, new CallBridgeClient($this->appConfig, $clientService), $l10n, $this->createMock(IURLGenerator::class), $this->createMock(LoggerInterface::class));
+		$this->roomMapper = $this->createMock(RoomMapper::class);
+		$timeFactory = $this->createMock(ITimeFactory::class);
+		$timeFactory->method('getTime')->willReturn(1767225600);
+		$this->user = $this->createMock(IUser::class);
+		$this->user->method('getUID')->willReturn('alice');
+
+		$this->provider = new ConferenceProvider($this->appConfig, new CallBridgeClient($this->appConfig, $clientService), $l10n, $this->createMock(IURLGenerator::class), $this->createMock(LoggerInterface::class), $this->roomMapper, $timeFactory);
 	}
 
 	private function configure(string $apiUrl, string $webBridgeUrl): void {
@@ -132,5 +144,95 @@ class ConferenceProviderTest extends TestCase {
 
 		$this->expectException(ConferenceException::class);
 		$this->provider->createConference($this->createMock(IUser::class), new ConferenceDetails('Weekly sync'));
+	}
+
+	public function testCreateRemembersCoSpaceForOrganizer(): void {
+		$this->configure('https://cms.example.com:445', 'https://join.example.com');
+		$this->client->method('post')->willReturn($this->response('/api/v1/coSpaces/a1b2-c3'));
+		$this->client->method('get')->willReturn($this->response(body: '<coSpace id="a1b2-c3"><callId>123456</callId><secret>s3cret</secret></coSpace>'));
+		$this->roomMapper->expects($this->once())
+			->method('insert')
+			->with($this->callback(fn (Room $room): bool
+				=> $room->getUserId() === 'alice'
+				&& $room->getCospaceId() === 'a1b2-c3'
+				&& $room->getName() === 'Weekly sync'
+				&& $room->getCreatedAt() === 1767225600
+				&& $room->getLastUsedAt() === 1767225600));
+
+		$this->provider->createConference($this->user, new ConferenceDetails('Weekly sync'));
+	}
+
+	public function testCreateReturnsConferenceWhenRememberingFails(): void {
+		$this->configure('https://cms.example.com:445', 'https://join.example.com');
+		$this->client->method('post')->willReturn($this->response('/api/v1/coSpaces/a1b2-c3'));
+		$this->client->method('get')->willReturn($this->response(body: '<coSpace id="a1b2-c3"><callId>123456</callId><secret>s3cret</secret></coSpace>'));
+		$this->roomMapper->method('insert')->willThrowException(new \RuntimeException('Database down'));
+
+		$conference = $this->provider->createConference($this->user, new ConferenceDetails('Weekly sync'));
+
+		$this->assertSame('a1b2-c3', $conference->id);
+	}
+
+	public function testRoomsAreTheUsersRememberedCoSpaces(): void {
+		$room = new Room();
+		$room->setCospaceId('a1b2-c3');
+		$room->setName('Weekly sync');
+		$this->roomMapper->expects($this->once())
+			->method('findByUser')
+			->with('alice', 50)
+			->willReturn([$room]);
+
+		$rooms = $this->provider->getRooms($this->user);
+
+		$this->assertCount(1, $rooms);
+		$this->assertSame('a1b2-c3', $rooms[0]->id);
+		$this->assertSame('Weekly sync', $rooms[0]->name);
+	}
+
+	public function testConferenceOfRoomHasJoinLinkAndMarksRoomUsed(): void {
+		$this->configure('https://cms.example.com:445', 'https://join.example.com');
+		$room = new Room();
+		$room->setCospaceId('a1b2-c3');
+		$room->setLastUsedAt(1);
+		$this->roomMapper->method('findForUser')->with('alice', 'a1b2-c3')->willReturn($room);
+		$this->client->expects($this->once())
+			->method('get')
+			->with('https://cms.example.com:445/api/v1/coSpaces/a1b2-c3')
+			->willReturn($this->response(body: '<coSpace id="a1b2-c3"><callId>123456</callId><secret>s3cret</secret></coSpace>'));
+		$this->roomMapper->expects($this->once())->method('update')->with($room);
+
+		$conference = $this->provider->getConference($this->user, 'a1b2-c3');
+
+		$this->assertSame('https://join.example.com/meeting/123456?secret=s3cret', $conference->links[0]->uri);
+		$this->assertSame(1767225600, $room->getLastUsedAt());
+	}
+
+	public function testConferenceOfAnotherUsersRoomIsRefused(): void {
+		$this->roomMapper->method('findForUser')->willThrowException(new DoesNotExistException(''));
+		$this->client->expects($this->never())->method('get');
+
+		$this->expectException(ConferenceException::class);
+		$this->provider->getConference($this->user, 'a1b2-c3');
+	}
+
+	public function testRoomIsForgottenWhenCoSpaceIsGone(): void {
+		$this->configure('https://cms.example.com:445', 'https://join.example.com');
+		$room = new Room();
+		$this->roomMapper->method('findForUser')->willReturn($room);
+		$this->client->method('get')->willThrowException(new \RuntimeException('Not Found', 404));
+		$this->roomMapper->expects($this->once())->method('delete')->with($room);
+
+		$this->expectException(ConferenceException::class);
+		$this->provider->getConference($this->user, 'a1b2-c3');
+	}
+
+	public function testRoomIsKeptWhenServerFails(): void {
+		$this->configure('https://cms.example.com:445', 'https://join.example.com');
+		$this->roomMapper->method('findForUser')->willReturn(new Room());
+		$this->client->method('get')->willThrowException(new \RuntimeException('Internal Server Error', 500));
+		$this->roomMapper->expects($this->never())->method('delete');
+
+		$this->expectException(ConferenceException::class);
+		$this->provider->getConference($this->user, 'a1b2-c3');
 	}
 }

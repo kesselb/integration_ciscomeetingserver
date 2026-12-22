@@ -13,18 +13,27 @@ use NCU\Calendar\Conference\Conference;
 use NCU\Calendar\Conference\ConferenceDetails;
 use NCU\Calendar\Conference\ConferenceFeature;
 use NCU\Calendar\Conference\ConferenceLink;
+use NCU\Calendar\Conference\ConferenceRoom;
 use NCU\Calendar\Conference\Exceptions\ConferenceException;
-use NCU\Calendar\Conference\IConferenceProvider;
+use NCU\Calendar\Conference\IConferenceRoomProvider;
 use OCA\CiscoMeetingServer\AppInfo\Application;
+use OCA\CiscoMeetingServer\Db\Room;
+use OCA\CiscoMeetingServer\Db\RoomMapper;
 use OCA\CiscoMeetingServer\Service\CallBridgeClient;
+use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\AppFramework\Services\IAppConfig;
+use OCP\AppFramework\Utility\ITimeFactory;
 use OCP\IL10N;
 use OCP\IURLGenerator;
 use OCP\IUser;
 use Psr\Log\LoggerInterface;
 
-class ConferenceProvider implements IConferenceProvider {
+/**
+ * @psalm-import-type Connection from CallBridgeClient
+ */
+class ConferenceProvider implements IConferenceRoomProvider {
 	public const ID = 'ciscomeetingserver';
+	private const ROOM_LIMIT = 50;
 
 	public function __construct(
 		private IAppConfig $appConfig,
@@ -32,6 +41,8 @@ class ConferenceProvider implements IConferenceProvider {
 		private IL10N $l10n,
 		private IURLGenerator $urlGenerator,
 		private LoggerInterface $logger,
+		private RoomMapper $roomMapper,
+		private ITimeFactory $timeFactory,
 	) {
 	}
 
@@ -56,9 +67,10 @@ class ConferenceProvider implements IConferenceProvider {
 
 	public function createConference(IUser $organizer, ConferenceDetails $details): Conference {
 		$connection = $this->client->savedConnection();
+		$name = mb_substr($details->title, 0, 200);
 		try {
 			$response = $this->client->post($connection, 'coSpaces', [
-				'name' => mb_substr($details->title, 0, 200),
+				'name' => $name,
 				'requireCallId' => 'true',
 			]);
 			// The Location header is the only place the new coSpace's id is returned
@@ -67,12 +79,7 @@ class ConferenceProvider implements IConferenceProvider {
 				throw new \RuntimeException('No coSpace id in the Location header');
 			}
 
-			$coSpace = $this->client->get($connection, 'coSpaces/' . rawurlencode($id));
-			$callId = (string)$coSpace->callId;
-			$secret = (string)$coSpace->secret;
-			if ($callId === '' || $secret === '') {
-				throw new \RuntimeException('coSpace ' . $id . ' has no callId or secret');
-			}
+			$conference = $this->conference($connection, $id);
 		} catch (\Exception $e) {
 			$this->logger->error('Could not create a coSpace on Cisco Meeting Server', ['exception' => $e]);
 			throw new ConferenceException(
@@ -80,6 +87,68 @@ class ConferenceProvider implements IConferenceProvider {
 				$this->l10n->t('Could not create a meeting on Cisco Meeting Server. Please try again later or contact your administrator.'),
 				previous: $e,
 			);
+		}
+
+		$now = $this->timeFactory->getTime();
+		$room = new Room();
+		$room->setUserId($organizer->getUID());
+		$room->setCospaceId($id);
+		$room->setName($name);
+		$room->setCreatedAt($now);
+		$room->setLastUsedAt($now);
+		try {
+			$this->roomMapper->insert($room);
+		} catch (\Exception $e) {
+			$this->logger->error('Could not remember coSpace ' . $id, ['exception' => $e]);
+		}
+
+		return $conference;
+	}
+
+	public function getRooms(IUser $user): array {
+		return array_map(
+			static fn (Room $room): ConferenceRoom => new ConferenceRoom($room->getCospaceId(), $room->getName()),
+			$this->roomMapper->findByUser($user->getUID(), self::ROOM_LIMIT),
+		);
+	}
+
+	public function getConference(IUser $user, string $roomId): Conference {
+		try {
+			$room = $this->roomMapper->findForUser($user->getUID(), $roomId);
+		} catch (DoesNotExistException) {
+			throw new ConferenceException('Unknown coSpace ' . $roomId, $this->l10n->t('This meeting does not exist anymore.'));
+		}
+
+		try {
+			$conference = $this->conference($this->client->savedConnection(), $roomId);
+		} catch (\Exception $e) {
+			if ($e->getCode() === 404) {
+				$this->roomMapper->delete($room);
+				throw new ConferenceException($e->getMessage(), $this->l10n->t('This meeting does not exist anymore.'), previous: $e);
+			}
+			$this->logger->error('Could not load coSpace ' . $roomId . ' from Cisco Meeting Server', ['exception' => $e]);
+			throw new ConferenceException(
+				$e->getMessage(),
+				$this->l10n->t('Could not load the meeting from Cisco Meeting Server. Please try again later or contact your administrator.'),
+				previous: $e,
+			);
+		}
+
+		$room->setLastUsedAt($this->timeFactory->getTime());
+		$this->roomMapper->update($room);
+		return $conference;
+	}
+
+	/**
+	 * @param Connection $connection
+	 * @throws \Exception
+	 */
+	private function conference(array $connection, string $id): Conference {
+		$coSpace = $this->client->get($connection, 'coSpaces/' . rawurlencode($id));
+		$callId = (string)$coSpace->callId;
+		$secret = (string)$coSpace->secret;
+		if ($callId === '' || $secret === '') {
+			throw new \RuntimeException('coSpace ' . $id . ' has no callId or secret');
 		}
 
 		$uri = $this->webBridgeUrl() . '/meeting/' . rawurlencode($callId) . '?secret=' . rawurlencode($secret);

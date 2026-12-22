@@ -11,10 +11,12 @@ namespace OCA\CiscoMeetingServer\AppInfo;
 
 use OCA\CiscoMeetingServer\ConferenceProvider;
 use OCA\CiscoMeetingServer\ConfigLexicon;
+use OCA\CiscoMeetingServer\Listener\UserDeletedListener;
 use OCP\AppFramework\App;
 use OCP\AppFramework\Bootstrap\IBootContext;
 use OCP\AppFramework\Bootstrap\IBootstrap;
 use OCP\AppFramework\Bootstrap\IRegistrationContext;
+use OCP\User\Events\UserDeletedEvent;
 
 class Application extends App implements IBootstrap {
 	public const APP_ID = 'integration_ciscomeetingserver';
@@ -27,6 +29,7 @@ class Application extends App implements IBootstrap {
 	public function register(IRegistrationContext $context): void {
 		$context->registerConfigLexicon(ConfigLexicon::class);
 		$context->registerConferenceProvider(ConferenceProvider::class);
+		$context->registerEventListener(UserDeletedEvent::class, UserDeletedListener::class);
 	}
 
 	public function boot(IBootContext $context): void {
