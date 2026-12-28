@@ -9,7 +9,7 @@ declare(strict_types=1);
 
 namespace OCA\CiscoMeetingServer\Service;
 
-use NCU\Calendar\Conference\ConferenceDetails;
+use NCU\Calendar\OnlineMeeting\MeetingDetails;
 use OCA\CiscoMeetingServer\AppInfo\Application;
 use OCP\IDateTimeZone;
 use OCP\IL10N;
@@ -33,7 +33,7 @@ class HostLinkMailer {
 	 * @return bool false if the user has no email address
 	 * @throws \Exception if sending fails
 	 */
-	public function send(IUser $user, ConferenceDetails $details, string $hostUrl, string $guestUrl): bool {
+	public function send(IUser $user, MeetingDetails $details, string $hostUrl, string $guestUrl): bool {
 		$email = $user->getEMailAddress();
 		if ($email === null || $email === '') {
 			return false;
@@ -66,7 +66,7 @@ class HostLinkMailer {
 		return true;
 	}
 
-	private function eventDetails(IL10N $l, IUser $user, string $title, ConferenceDetails $details, string $guestUrl): EMailDetails {
+	private function eventDetails(IL10N $l, IUser $user, string $title, MeetingDetails $details, string $guestUrl): EMailDetails {
 		$card = new EMailDetails($title);
 		if ($details->start !== null) {
 			$timeZone = $this->dateTimeZone->getTimeZone($details->start->getTimestamp(), $user->getUID());

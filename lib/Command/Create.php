@@ -9,8 +9,8 @@ declare(strict_types=1);
 
 namespace OCA\CiscoMeetingServer\Command;
 
-use NCU\Calendar\Conference\ConferenceDetails;
-use NCU\Calendar\Conference\Exceptions\ConferenceException;
+use NCU\Calendar\OnlineMeeting\Exceptions\OnlineMeetingException;
+use NCU\Calendar\OnlineMeeting\MeetingDetails;
 use OCA\CiscoMeetingServer\ConferenceProvider;
 use OCP\IUserManager;
 use Symfony\Component\Console\Command\Command;
@@ -41,8 +41,8 @@ class Create extends Command {
 		}
 
 		try {
-			$conference = $this->provider->createConference($user, new ConferenceDetails((string)$input->getArgument('title')));
-		} catch (ConferenceException $e) {
+			$conference = $this->provider->createMeeting($user, new MeetingDetails((string)$input->getArgument('title')));
+		} catch (OnlineMeetingException $e) {
 			$output->writeln('<error>' . $e->getMessage() . '</error>');
 			return self::FAILURE;
 		}

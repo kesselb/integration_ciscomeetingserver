@@ -28,7 +28,7 @@ class Application extends App implements IBootstrap {
 
 	public function register(IRegistrationContext $context): void {
 		$context->registerConfigLexicon(ConfigLexicon::class);
-		$context->registerConferenceProvider(ConferenceProvider::class);
+		$context->registerOnlineMeetingProvider(ConferenceProvider::class);
 		$context->registerEventListener(UserDeletedEvent::class, UserDeletedListener::class);
 	}
 

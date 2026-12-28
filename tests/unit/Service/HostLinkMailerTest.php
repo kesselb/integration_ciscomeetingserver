@@ -9,7 +9,7 @@ declare(strict_types=1);
 
 namespace OCA\CiscoMeetingServer\Tests\Unit\Service;
 
-use NCU\Calendar\Conference\ConferenceDetails;
+use NCU\Calendar\OnlineMeeting\MeetingDetails;
 use OCA\CiscoMeetingServer\Service\HostLinkMailer;
 use OCP\IDateTimeZone;
 use OCP\IL10N;
@@ -64,7 +64,7 @@ class HostLinkMailerTest extends TestCase {
 	public function testSkipsUserWithoutEmail(): void {
 		$this->mailer->expects($this->never())->method('send');
 
-		$this->assertFalse($this->hostLinkMailer->send($this->user(null), new ConferenceDetails('Planning'), 'https://host', 'https://guest'));
+		$this->assertFalse($this->hostLinkMailer->send($this->user(null), new MeetingDetails('Planning'), 'https://host', 'https://guest'));
 	}
 
 	public function testSendsHostLinkInUserLanguage(): void {
@@ -74,7 +74,7 @@ class HostLinkMailerTest extends TestCase {
 		$this->message->expects($this->once())->method('setTo')->with(['alice@example.com' => 'Alice']);
 		$this->mailer->expects($this->once())->method('send')->with($this->message);
 
-		$details = new ConferenceDetails('Planning', new \DateTimeImmutable('2027-01-14 09:00 UTC'), new \DateTimeImmutable('2027-01-14 10:30 UTC'));
+		$details = new MeetingDetails('Planning', new \DateTimeImmutable('2027-01-14 09:00 UTC'), new \DateTimeImmutable('2027-01-14 10:30 UTC'));
 		$this->assertTrue($this->hostLinkMailer->send($this->user('alice@example.com'), $details, 'https://host', 'https://guest'));
 	}
 
@@ -93,7 +93,7 @@ class HostLinkMailerTest extends TestCase {
 			$card = $details;
 		});
 
-		$this->hostLinkMailer->send($this->user('alice@example.com'), new ConferenceDetails('Planning', new \DateTimeImmutable($start), $end === null ? null : new \DateTimeImmutable($end)), 'https://host', 'https://guest');
+		$this->hostLinkMailer->send($this->user('alice@example.com'), new MeetingDetails('Planning', new \DateTimeImmutable($start), $end === null ? null : new \DateTimeImmutable($end)), 'https://host', 'https://guest');
 
 		$this->assertInstanceOf(EMailDetails::class, $card);
 		$this->assertSame('When', $card->getRows()[0]->getLabel());

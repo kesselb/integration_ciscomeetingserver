@@ -9,13 +9,13 @@ declare(strict_types=1);
 
 namespace OCA\CiscoMeetingServer;
 
-use NCU\Calendar\Conference\Conference;
-use NCU\Calendar\Conference\ConferenceDetails;
-use NCU\Calendar\Conference\ConferenceFeature;
-use NCU\Calendar\Conference\ConferenceLink;
-use NCU\Calendar\Conference\ConferenceRoom;
-use NCU\Calendar\Conference\Exceptions\ConferenceException;
-use NCU\Calendar\Conference\IConferenceRoomProvider;
+use NCU\Calendar\OnlineMeeting\Exceptions\OnlineMeetingException;
+use NCU\Calendar\OnlineMeeting\ExistingMeeting;
+use NCU\Calendar\OnlineMeeting\IExistingMeetingProvider;
+use NCU\Calendar\OnlineMeeting\JoinLink;
+use NCU\Calendar\OnlineMeeting\MeetingDetails;
+use NCU\Calendar\OnlineMeeting\MeetingFeature;
+use NCU\Calendar\OnlineMeeting\OnlineMeeting;
 use OCA\CiscoMeetingServer\AppInfo\Application;
 use OCA\CiscoMeetingServer\Db\Room;
 use OCA\CiscoMeetingServer\Db\RoomMapper;
@@ -31,7 +31,7 @@ use Psr\Log\LoggerInterface;
 /**
  * @psalm-import-type Connection from CallBridgeClient
  */
-class ConferenceProvider implements IConferenceRoomProvider {
+class ConferenceProvider implements IExistingMeetingProvider {
 	public const ID = 'ciscomeetingserver';
 	private const ROOM_LIMIT = 50;
 
@@ -65,7 +65,7 @@ class ConferenceProvider implements IConferenceRoomProvider {
 			&& $this->webBridgeUrl() !== '';
 	}
 
-	public function createConference(IUser $organizer, ConferenceDetails $details): Conference {
+	public function createMeeting(IUser $organizer, MeetingDetails $details): OnlineMeeting {
 		$connection = $this->client->savedConnection();
 		$name = mb_substr($details->title, 0, 200);
 		try {
@@ -82,7 +82,7 @@ class ConferenceProvider implements IConferenceRoomProvider {
 			$conference = $this->conference($connection, $id);
 		} catch (\Exception $e) {
 			$this->logger->error('Could not create a coSpace on Cisco Meeting Server', ['exception' => $e]);
-			throw new ConferenceException(
+			throw new OnlineMeetingException(
 				$e->getMessage(),
 				$this->l10n->t('Could not create a meeting on Cisco Meeting Server. Please try again later or contact your administrator.'),
 				previous: $e,
@@ -105,29 +105,29 @@ class ConferenceProvider implements IConferenceRoomProvider {
 		return $conference;
 	}
 
-	public function getRooms(IUser $user): array {
+	public function getMeetings(IUser $user): array {
 		return array_map(
-			static fn (Room $room): ConferenceRoom => new ConferenceRoom($room->getCospaceId(), $room->getName()),
+			static fn (Room $room): ExistingMeeting => new ExistingMeeting($room->getCospaceId(), $room->getName()),
 			$this->roomMapper->findByUser($user->getUID(), self::ROOM_LIMIT),
 		);
 	}
 
-	public function getConference(IUser $user, string $roomId): Conference {
+	public function getMeeting(IUser $user, string $meetingId): OnlineMeeting {
 		try {
-			$room = $this->roomMapper->findForUser($user->getUID(), $roomId);
+			$room = $this->roomMapper->findForUser($user->getUID(), $meetingId);
 		} catch (DoesNotExistException) {
-			throw new ConferenceException('Unknown coSpace ' . $roomId, $this->l10n->t('This meeting does not exist anymore.'));
+			throw new OnlineMeetingException('Unknown coSpace ' . $meetingId, $this->l10n->t('This meeting does not exist anymore.'));
 		}
 
 		try {
-			$conference = $this->conference($this->client->savedConnection(), $roomId);
+			$conference = $this->conference($this->client->savedConnection(), $meetingId);
 		} catch (\Exception $e) {
 			if ($e->getCode() === 404) {
 				$this->roomMapper->delete($room);
-				throw new ConferenceException($e->getMessage(), $this->l10n->t('This meeting does not exist anymore.'), previous: $e);
+				throw new OnlineMeetingException($e->getMessage(), $this->l10n->t('This meeting does not exist anymore.'), previous: $e);
 			}
-			$this->logger->error('Could not load coSpace ' . $roomId . ' from Cisco Meeting Server', ['exception' => $e]);
-			throw new ConferenceException(
+			$this->logger->error('Could not load coSpace ' . $meetingId . ' from Cisco Meeting Server', ['exception' => $e]);
+			throw new OnlineMeetingException(
 				$e->getMessage(),
 				$this->l10n->t('Could not load the meeting from Cisco Meeting Server. Please try again later or contact your administrator.'),
 				previous: $e,
@@ -143,7 +143,7 @@ class ConferenceProvider implements IConferenceRoomProvider {
 	 * @param Connection $connection
 	 * @throws \Exception
 	 */
-	private function conference(array $connection, string $id): Conference {
+	private function conference(array $connection, string $id): OnlineMeeting {
 		$coSpace = $this->client->get($connection, 'coSpaces/' . rawurlencode($id));
 		$callId = (string)$coSpace->callId;
 		$secret = (string)$coSpace->secret;
@@ -152,8 +152,8 @@ class ConferenceProvider implements IConferenceRoomProvider {
 		}
 
 		$uri = $this->webBridgeUrl() . '/meeting/' . rawurlencode($callId) . '?secret=' . rawurlencode($secret);
-		return new Conference($id, [
-			new ConferenceLink($uri, $this->getName(), [ConferenceFeature::AUDIO, ConferenceFeature::VIDEO, ConferenceFeature::SCREEN]),
+		return new OnlineMeeting($id, [
+			new JoinLink($uri, $this->getName(), [MeetingFeature::AUDIO, MeetingFeature::VIDEO, MeetingFeature::SCREEN]),
 		]);
 	}
 
