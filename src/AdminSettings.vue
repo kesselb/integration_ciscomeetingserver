@@ -8,8 +8,23 @@ import axios, { isAxiosError } from '@nextcloud/axios'
 import { loadState } from '@nextcloud/initial-state'
 import { t } from '@nextcloud/l10n'
 import { generateOcsUrl } from '@nextcloud/router'
-import { NcButton, NcCheckboxRadioSwitch, NcNoteCard, NcPasswordField, NcSettingsSection, NcTextField } from '@nextcloud/vue'
-import { ref } from 'vue'
+import { NcButton, NcCheckboxRadioSwitch, NcNoteCard, NcPasswordField, NcSelect, NcSettingsSection, NcTextField } from '@nextcloud/vue'
+import { onMounted, ref } from 'vue'
+
+interface Preset {
+	id: string
+	name: string
+	description: string
+	callProfile: string
+	callLegProfile: string
+}
+
+interface Profile {
+	id: string
+	name: string
+}
+
+type Result = { type: 'success' | 'error', message: string } | null
 
 interface AdminConfig {
 	enabled: boolean
@@ -19,6 +34,7 @@ interface AdminConfig {
 	webBridgeUrl: string
 	verifyTls: boolean
 	displayName: string
+	presets: Preset[]
 }
 
 const APP_ID = 'integration_ciscomeetingserver'
@@ -27,7 +43,10 @@ const config = ref(loadState<AdminConfig>(APP_ID, 'admin-config'))
 const savedApiUrl = ref(config.value.apiUrl)
 const password = ref('')
 const busy = ref(false)
-const result = ref<{ type: 'success' | 'error', message: string } | null>(null)
+const result = ref<Result>(null)
+const presetResult = ref<Result>(null)
+const callProfiles = ref<Profile[]>([])
+const callLegProfiles = ref<Profile[]>([])
 
 /**
  * The password to send: null keeps the saved one
@@ -42,9 +61,9 @@ function passwordToSend(): string | null {
  * @param error The request error
  * @param fallback Message if the server sent none
  */
-function showFailure(error: unknown, fallback: string): void {
+function failure(error: unknown, fallback: string): Result {
 	const message = isAxiosError(error) ? error.response?.data?.ocs?.data?.message : undefined
-	result.value = { type: 'error', message: message || fallback }
+	return { type: 'error', message: message || fallback }
 }
 
 /**
@@ -68,7 +87,7 @@ async function save(): Promise<void> {
 		password.value = ''
 		result.value = { type: 'success', message: t(APP_ID, 'Settings saved') }
 	} catch (error) {
-		showFailure(error, t(APP_ID, 'Could not save the settings'))
+		result.value = failure(error, t(APP_ID, 'Could not save the settings'))
 	} finally {
 		busy.value = false
 	}
@@ -92,7 +111,72 @@ async function test(): Promise<void> {
 			message: t(APP_ID, 'Connected to Cisco Meeting Server {version}', { version: response.data.ocs.data.softwareVersion }),
 		}
 	} catch (error) {
-		showFailure(error, t(APP_ID, 'Could not connect to Cisco Meeting Server'))
+		result.value = failure(error, t(APP_ID, 'Could not connect to Cisco Meeting Server'))
+	} finally {
+		busy.value = false
+	}
+}
+
+/**
+ * Load the profiles of the saved connection; without them, profile ids can still be typed
+ */
+async function loadProfiles(): Promise<void> {
+	if (config.value.apiUrl === '') {
+		return
+	}
+	try {
+		const response = await axios.get(generateOcsUrl('/apps/{appId}/settings/profiles', { appId: APP_ID }))
+		callProfiles.value = response.data.ocs.data.callProfiles
+		callLegProfiles.value = response.data.ocs.data.callLegProfiles
+	} catch (error) {
+		presetResult.value = failure(error, t(APP_ID, 'Could not load the profiles from Cisco Meeting Server'))
+	}
+}
+
+onMounted(loadProfiles)
+
+/**
+ * Label of a profile id: its name if it has one
+ *
+ * @param profiles The profiles the id is from
+ * @param id The profile id
+ */
+function profileLabel(profiles: Profile[], id: string): string {
+	return profiles.find((profile) => profile.id === id)?.name || id
+}
+
+/**
+ * Add an empty preset at the end
+ */
+function addPreset(): void {
+	config.value.presets.push({ id: '', name: '', description: '', callProfile: '', callLegProfile: '' })
+}
+
+/**
+ * Swap a preset with its neighbour
+ *
+ * @param index The preset's position
+ * @param offset -1 to move it up, 1 to move it down
+ */
+function movePreset(index: number, offset: number): void {
+	const presets = config.value.presets
+	;[presets[index], presets[index + offset]] = [presets[index + offset]!, presets[index]!]
+}
+
+/**
+ * Save the presets
+ */
+async function savePresets(): Promise<void> {
+	busy.value = true
+	presetResult.value = null
+	try {
+		const response = await axios.put(generateOcsUrl('/apps/{appId}/settings/presets', { appId: APP_ID }), {
+			presets: config.value.presets,
+		})
+		config.value.presets = response.data.ocs.data.presets
+		presetResult.value = { type: 'success', message: t(APP_ID, 'Presets saved') }
+	} catch (error) {
+		presetResult.value = failure(error, t(APP_ID, 'Could not save the presets'))
 	} finally {
 		busy.value = false
 	}
@@ -148,6 +232,65 @@ async function test(): Promise<void> {
 			</div>
 		</form>
 	</NcSettingsSection>
+	<NcSettingsSection
+		:name="t(APP_ID, 'Presets')"
+		:description="t(APP_ID, 'Kinds of meetings users can choose from when they add a meeting, e.g. a regular meeting and a webinar. The first one is the default. Without presets, users are not asked.')">
+		<form class="cms-settings" @submit.prevent="savePresets">
+			<fieldset
+				v-for="(preset, index) in config.presets"
+				:key="index"
+				class="cms-preset">
+				<NcTextField
+					v-model="preset.name"
+					:label="t(APP_ID, 'Name')"
+					:maxlength="64"
+					required />
+				<NcTextField
+					v-model="preset.description"
+					:label="t(APP_ID, 'Description')"
+					:maxlength="200"
+					:helper-text="t(APP_ID, 'Shown below the name when users choose')" />
+				<NcSelect
+					:model-value="preset.callProfile || null"
+					:options="callProfiles.map((profile) => profile.id)"
+					:get-option-label="(id: string) => profileLabel(callProfiles, id)"
+					:input-label="t(APP_ID, 'Call profile')"
+					:placeholder="t(APP_ID, 'Default of Cisco Meeting Server')"
+					taggable
+					@update:model-value="preset.callProfile = $event ?? ''" />
+				<NcSelect
+					:model-value="preset.callLegProfile || null"
+					:options="callLegProfiles.map((profile) => profile.id)"
+					:get-option-label="(id: string) => profileLabel(callLegProfiles, id)"
+					:input-label="t(APP_ID, 'Call leg profile')"
+					:placeholder="t(APP_ID, 'Default of Cisco Meeting Server')"
+					taggable
+					@update:model-value="preset.callLegProfile = $event ?? ''" />
+				<div class="cms-settings__actions">
+					<NcButton :disabled="index === 0" @click="movePreset(index, -1)">
+						{{ t(APP_ID, 'Move up') }}
+					</NcButton>
+					<NcButton :disabled="index === config.presets.length - 1" @click="movePreset(index, 1)">
+						{{ t(APP_ID, 'Move down') }}
+					</NcButton>
+					<NcButton variant="error" @click="config.presets.splice(index, 1)">
+						{{ t(APP_ID, 'Remove') }}
+					</NcButton>
+				</div>
+			</fieldset>
+			<div>
+				<NcButton @click="addPreset">
+					{{ t(APP_ID, 'Add preset') }}
+				</NcButton>
+			</div>
+			<NcNoteCard v-if="presetResult" :type="presetResult.type" :text="presetResult.message" />
+			<div class="cms-settings__actions">
+				<NcButton type="submit" variant="primary" :disabled="busy">
+					{{ t(APP_ID, 'Save presets') }}
+				</NcButton>
+			</div>
+		</form>
+	</NcSettingsSection>
 </template>
 
 <style scoped lang="scss">
@@ -161,5 +304,14 @@ async function test(): Promise<void> {
 		display: flex;
 		gap: calc(var(--default-grid-baseline) * 2);
 	}
+}
+
+.cms-preset {
+	display: flex;
+	flex-direction: column;
+	gap: calc(var(--default-grid-baseline) * 3);
+	padding: calc(var(--default-grid-baseline) * 3);
+	border: 1px solid var(--color-border);
+	border-radius: var(--border-radius-large);
 }
 </style>

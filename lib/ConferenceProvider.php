@@ -17,12 +17,12 @@ use NCU\Calendar\OnlineMeeting\JoinLink;
 use NCU\Calendar\OnlineMeeting\MeetingDetails;
 use NCU\Calendar\OnlineMeeting\MeetingFeature;
 use NCU\Calendar\OnlineMeeting\MeetingPreset;
-use NCU\Calendar\OnlineMeeting\MeetingVisibility;
 use NCU\Calendar\OnlineMeeting\OnlineMeeting;
 use OCA\CiscoMeetingServer\AppInfo\Application;
 use OCA\CiscoMeetingServer\Db\Room;
 use OCA\CiscoMeetingServer\Db\RoomMapper;
 use OCA\CiscoMeetingServer\Service\CallBridgeClient;
+use OCA\CiscoMeetingServer\Service\PresetStore;
 use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\AppFramework\Services\IAppConfig;
 use OCP\AppFramework\Utility\ITimeFactory;
@@ -33,7 +33,6 @@ use Psr\Log\LoggerInterface;
 
 /**
  * @psalm-import-type Connection from CallBridgeClient
- * @psalm-type Preset = array{id: non-empty-string, name: non-empty-string, description: string, visibility: ?MeetingVisibility, callProfile: string, callLegProfile: string}
  */
 class ConferenceProvider implements IExistingMeetingProvider, IMeetingPresetProvider {
 	public const ID = 'ciscomeetingserver';
@@ -47,6 +46,7 @@ class ConferenceProvider implements IExistingMeetingProvider, IMeetingPresetProv
 		private LoggerInterface $logger,
 		private RoomMapper $roomMapper,
 		private ITimeFactory $timeFactory,
+		private PresetStore $presetStore,
 	) {
 	}
 
@@ -74,7 +74,7 @@ class ConferenceProvider implements IExistingMeetingProvider, IMeetingPresetProv
 		$name = mb_substr($details->title, 0, 200);
 		$params = ['name' => $name, 'requireCallId' => 'true'];
 		if ($details->preset !== null) {
-			$preset = $this->presets()[$details->preset] ?? throw new OnlineMeetingException(
+			$preset = $this->presetStore->all()[$details->preset] ?? throw new OnlineMeetingException(
 				'Unknown preset ' . $details->preset,
 				$this->l10n->t('This kind of meeting is not available anymore.'),
 			);
@@ -116,33 +116,9 @@ class ConferenceProvider implements IExistingMeetingProvider, IMeetingPresetProv
 
 	public function getPresets(IUser $user): array {
 		return array_values(array_map(
-			static fn (array $preset): MeetingPreset => new MeetingPreset($preset['id'], $preset['name'], $preset['description'], $preset['visibility']),
-			$this->presets(),
+			static fn (array $preset): MeetingPreset => new MeetingPreset($preset['id'], $preset['name'], $preset['description']),
+			$this->presetStore->all(),
 		));
-	}
-
-	/**
-	 * @return array<non-empty-string, Preset>
-	 */
-	private function presets(): array {
-		$presets = [];
-		foreach ($this->appConfig->getAppValueArray(ConfigLexicon::PRESETS) as $preset) {
-			$id = $preset['id'] ?? null;
-			$name = $preset['name'] ?? null;
-			if (!is_string($id) || $id === '' || !is_string($name) || $name === '') {
-				continue;
-			}
-			$visibility = $preset['visibility'] ?? null;
-			$presets[$id] = [
-				'id' => $id,
-				'name' => $name,
-				'description' => (string)($preset['description'] ?? ''),
-				'visibility' => is_string($visibility) ? MeetingVisibility::tryFrom($visibility) : null,
-				'callProfile' => (string)($preset['callProfile'] ?? ''),
-				'callLegProfile' => (string)($preset['callLegProfile'] ?? ''),
-			];
-		}
-		return $presets;
 	}
 
 	public function getMeetings(IUser $user): array {

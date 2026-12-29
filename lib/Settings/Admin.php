@@ -11,6 +11,7 @@ namespace OCA\CiscoMeetingServer\Settings;
 
 use OCA\CiscoMeetingServer\AppInfo\Application;
 use OCA\CiscoMeetingServer\ConfigLexicon;
+use OCA\CiscoMeetingServer\Service\PresetStore;
 use OCP\AppFramework\Http\TemplateResponse;
 use OCP\AppFramework\Services\IAppConfig;
 use OCP\AppFramework\Services\IInitialState;
@@ -23,6 +24,7 @@ class Admin implements IDelegatedSettings {
 		private IAppConfig $appConfig,
 		private IInitialState $initialState,
 		private IL10N $l10n,
+		private PresetStore $presetStore,
 	) {
 	}
 
@@ -35,6 +37,7 @@ class Admin implements IDelegatedSettings {
 			'webBridgeUrl' => $this->appConfig->getAppValueString(ConfigLexicon::WEB_BRIDGE_URL),
 			'displayName' => $this->appConfig->getAppValueString(ConfigLexicon::DISPLAY_NAME),
 			'verifyTls' => $this->appConfig->getAppValueBool(ConfigLexicon::VERIFY_TLS, true, lazy: true),
+			'presets' => array_values($this->presetStore->all()),
 		]);
 
 		Util::addScript(Application::APP_ID, Application::APP_ID . '-settings-admin');

@@ -12,6 +12,7 @@ namespace OCA\CiscoMeetingServer\Controller;
 use OCA\CiscoMeetingServer\AppInfo\Application;
 use OCA\CiscoMeetingServer\ConfigLexicon;
 use OCA\CiscoMeetingServer\Service\CallBridgeClient;
+use OCA\CiscoMeetingServer\Service\PresetStore;
 use OCA\CiscoMeetingServer\Settings\Admin;
 use OCP\AppFramework\Http;
 use OCP\AppFramework\Http\Attribute\ApiRoute;
@@ -22,14 +23,22 @@ use OCP\AppFramework\Services\IAppConfig;
 use OCP\IL10N;
 use OCP\IRequest;
 
+/**
+ * @psalm-import-type Connection from CallBridgeClient
+ * @psalm-import-type Preset from PresetStore
+ */
 class SettingsController extends OCSController {
 	private const DISPLAY_NAME_MAX_LENGTH = 64;
+	private const PRESET_NAME_MAX_LENGTH = 64;
+	private const PRESET_DESCRIPTION_MAX_LENGTH = 200;
+	private const PROFILE_LIMIT = 100;
 
 	public function __construct(
 		IRequest $request,
 		private IAppConfig $appConfig,
 		private CallBridgeClient $client,
 		private IL10N $l10n,
+		private PresetStore $presetStore,
 	) {
 		parent::__construct(Application::APP_ID, $request);
 	}
@@ -109,6 +118,105 @@ class SettingsController extends OCSController {
 		}
 
 		return new DataResponse(['softwareVersion' => (string)$status->softwareVersion]);
+	}
+
+	/**
+	 * Save the presets users pick from, checking their profiles on the saved connection
+	 *
+	 * @param list<array{id?: string, name?: string, description?: string, callProfile?: string, callLegProfile?: string}> $presets In the order users see them, the default first
+	 * @return DataResponse<Http::STATUS_OK, array{presets: list<Preset>}, array{}>|DataResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_BAD_GATEWAY, array{message: string}, array{}>
+	 */
+	#[ApiRoute(verb: 'PUT', url: '/settings/presets')]
+	#[AuthorizedAdminSetting(settings: Admin::class)]
+	public function savePresets(array $presets = []): DataResponse {
+		$clean = [];
+		foreach ($presets as $preset) {
+			$name = trim((string)($preset['name'] ?? ''));
+			$description = trim((string)($preset['description'] ?? ''));
+			if ($name === '' || mb_strlen($name) > self::PRESET_NAME_MAX_LENGTH || mb_strlen($description) > self::PRESET_DESCRIPTION_MAX_LENGTH) {
+				return new DataResponse(['message' => $this->l10n->t('Every preset needs a name of at most %1$d characters and a description of at most %2$d characters.', [self::PRESET_NAME_MAX_LENGTH, self::PRESET_DESCRIPTION_MAX_LENGTH])], Http::STATUS_BAD_REQUEST);
+			}
+			$id = (string)($preset['id'] ?? '');
+			if (preg_match('/^[a-f0-9]{16}$/', $id) !== 1 || isset($clean[$id])) {
+				$id = bin2hex(random_bytes(8));
+			}
+			$clean[$id] = [
+				'id' => $id,
+				'name' => $name,
+				'description' => $description,
+				'callProfile' => trim((string)($preset['callProfile'] ?? '')),
+				'callLegProfile' => trim((string)($preset['callLegProfile'] ?? '')),
+			];
+		}
+
+		$connection = $this->client->savedConnection();
+		try {
+			foreach (['callProfile', 'callLegProfile'] as $type) {
+				foreach (array_unique(array_filter(array_column($clean, $type))) as $profileId) {
+					if (!$this->profileExists($connection, $type, $profileId)) {
+						return new DataResponse(['message' => $type === 'callProfile'
+							? $this->l10n->t('Call profile %s does not exist on Cisco Meeting Server.', [$profileId])
+							: $this->l10n->t('Call leg profile %s does not exist on Cisco Meeting Server.', [$profileId])], Http::STATUS_BAD_REQUEST);
+					}
+				}
+			}
+		} catch (\Exception $e) {
+			return new DataResponse(['message' => $this->l10n->t('Could not check the profiles on Cisco Meeting Server: %s', [$e->getMessage()])], Http::STATUS_BAD_GATEWAY);
+		}
+
+		$this->presetStore->save(array_values($clean));
+		return new DataResponse(['presets' => array_values($clean)]);
+	}
+
+	/**
+	 * Call profiles and call leg profiles of the saved connection, to pick from for presets
+	 *
+	 * @return DataResponse<Http::STATUS_OK, array{callProfiles: list<array{id: string, name: string}>, callLegProfiles: list<array{id: string, name: string}>}, array{}>|DataResponse<Http::STATUS_BAD_GATEWAY, array{message: string}, array{}>
+	 */
+	#[ApiRoute(verb: 'GET', url: '/settings/profiles')]
+	#[AuthorizedAdminSetting(settings: Admin::class)]
+	public function profiles(): DataResponse {
+		$connection = $this->client->savedConnection();
+		try {
+			return new DataResponse([
+				'callProfiles' => $this->profileList($connection, 'callProfile'),
+				'callLegProfiles' => $this->profileList($connection, 'callLegProfile'),
+			]);
+		} catch (\Exception $e) {
+			return new DataResponse(['message' => $e->getMessage()], Http::STATUS_BAD_GATEWAY);
+		}
+	}
+
+	/**
+	 * @param Connection $connection
+	 * @param 'callProfile'|'callLegProfile' $type
+	 * @throws \Exception if the server cannot be asked
+	 */
+	private function profileExists(array $connection, string $type, string $profileId): bool {
+		try {
+			return $this->client->get($connection, $type . 's/' . rawurlencode($profileId))->getName() === $type;
+		} catch (\Exception $e) {
+			if (in_array($e->getCode(), [400, 404], true)) {
+				return false;
+			}
+			throw $e;
+		}
+	}
+
+	/**
+	 * @param Connection $connection
+	 * @param 'callProfile'|'callLegProfile' $type
+	 * @return list<array{id: string, name: string}>
+	 * @throws \Exception
+	 */
+	private function profileList(array $connection, string $type): array {
+		// ponytail: first page only, follow offset/total if an installation has more than PROFILE_LIMIT profiles
+		$xml = $this->client->get($connection, $type . 's?limit=' . self::PROFILE_LIMIT);
+		$profiles = [];
+		foreach ($xml->{$type} as $profile) {
+			$profiles[] = ['id' => (string)$profile['id'], 'name' => (string)$profile->name];
+		}
+		return $profiles;
 	}
 
 	private function isValidUrl(string $url): bool {

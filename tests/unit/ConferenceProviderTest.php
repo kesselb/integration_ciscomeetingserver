@@ -13,12 +13,12 @@ use NCU\Calendar\OnlineMeeting\Exceptions\OnlineMeetingException;
 use NCU\Calendar\OnlineMeeting\MeetingDetails;
 use NCU\Calendar\OnlineMeeting\MeetingFeature;
 use NCU\Calendar\OnlineMeeting\MeetingPreset;
-use NCU\Calendar\OnlineMeeting\MeetingVisibility;
 use OCA\CiscoMeetingServer\ConferenceProvider;
 use OCA\CiscoMeetingServer\ConfigLexicon;
 use OCA\CiscoMeetingServer\Db\Room;
 use OCA\CiscoMeetingServer\Db\RoomMapper;
 use OCA\CiscoMeetingServer\Service\CallBridgeClient;
+use OCA\CiscoMeetingServer\Service\PresetStore;
 use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\AppFramework\Services\IAppConfig;
 use OCP\AppFramework\Utility\ITimeFactory;
@@ -55,7 +55,7 @@ class ConferenceProviderTest extends TestCase {
 		$this->user = $this->createMock(IUser::class);
 		$this->user->method('getUID')->willReturn('alice');
 
-		$this->provider = new ConferenceProvider($this->appConfig, new CallBridgeClient($this->appConfig, $clientService), $l10n, $this->createMock(IURLGenerator::class), $this->createMock(LoggerInterface::class), $this->roomMapper, $timeFactory);
+		$this->provider = new ConferenceProvider($this->appConfig, new CallBridgeClient($this->appConfig, $clientService), $l10n, $this->createMock(IURLGenerator::class), $this->createMock(LoggerInterface::class), $this->roomMapper, $timeFactory, new PresetStore($this->appConfig));
 	}
 
 	private function configure(string $apiUrl, string $webBridgeUrl): void {
@@ -134,14 +134,14 @@ class ConferenceProviderTest extends TestCase {
 	public function testPresetsComeFromConfig(): void {
 		$this->appConfig->method('getAppValueArray')->with(ConfigLexicon::PRESETS)->willReturn([
 			['id' => 'meeting', 'name' => 'Meeting'],
-			['id' => 'webinar', 'name' => 'Webinar', 'description' => 'Only hosts present', 'visibility' => 'private', 'callLegProfile' => 'p1'],
+			['id' => 'webinar', 'name' => 'Webinar', 'description' => 'Only hosts present', 'callLegProfile' => 'p1'],
 			['id' => 'broken'],
 			'not a preset',
 		]);
 
 		$this->assertEquals([
 			new MeetingPreset('meeting', 'Meeting'),
-			new MeetingPreset('webinar', 'Webinar', 'Only hosts present', MeetingVisibility::PRIVATE),
+			new MeetingPreset('webinar', 'Webinar', 'Only hosts present'),
 		], $this->provider->getPresets($this->user));
 	}
 
