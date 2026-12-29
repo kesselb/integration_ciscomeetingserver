@@ -74,10 +74,13 @@ class ConferenceProvider implements IExistingMeetingProvider, IMeetingPresetProv
 		$name = mb_substr($details->title, 0, 200);
 		$params = ['name' => $name, 'requireCallId' => 'true'];
 		if ($details->preset !== null) {
-			$preset = $this->presetStore->all()[$details->preset] ?? throw new OnlineMeetingException(
-				'Unknown preset ' . $details->preset,
-				$this->l10n->t('This kind of meeting is not available anymore.'),
-			);
+			$preset = $this->presetStore->all()[$details->preset] ?? null;
+			if ($preset === null) {
+				throw new OnlineMeetingException(
+					'Unknown preset ' . $details->preset,
+					$this->l10n->t('This kind of meeting is not available anymore.'),
+				);
+			}
 			$params += array_filter(['callProfile' => $preset['callProfile'], 'callLegProfile' => $preset['callLegProfile']]);
 		}
 		try {
