@@ -12,6 +12,8 @@ namespace OCA\CiscoMeetingServer\Tests\Unit;
 use NCU\Calendar\OnlineMeeting\Exceptions\OnlineMeetingException;
 use NCU\Calendar\OnlineMeeting\MeetingDetails;
 use NCU\Calendar\OnlineMeeting\MeetingFeature;
+use NCU\Calendar\OnlineMeeting\MeetingPreset;
+use NCU\Calendar\OnlineMeeting\MeetingVisibility;
 use OCA\CiscoMeetingServer\ConferenceProvider;
 use OCA\CiscoMeetingServer\ConfigLexicon;
 use OCA\CiscoMeetingServer\Db\Room;
@@ -127,6 +129,44 @@ class ConferenceProviderTest extends TestCase {
 		$this->assertSame('a1b2-c3', $conference->id);
 		$this->assertSame('https://join.example.com/meeting/123456?secret=s3cr%2Bt', $conference->links[0]->uri);
 		$this->assertSame([MeetingFeature::AUDIO, MeetingFeature::VIDEO, MeetingFeature::SCREEN], $conference->links[0]->features);
+	}
+
+	public function testPresetsComeFromConfig(): void {
+		$this->appConfig->method('getAppValueArray')->with(ConfigLexicon::PRESETS)->willReturn([
+			['id' => 'meeting', 'name' => 'Meeting'],
+			['id' => 'webinar', 'name' => 'Webinar', 'description' => 'Only hosts present', 'visibility' => 'private', 'callLegProfile' => 'p1'],
+			['id' => 'broken'],
+			'not a preset',
+		]);
+
+		$this->assertEquals([
+			new MeetingPreset('meeting', 'Meeting'),
+			new MeetingPreset('webinar', 'Webinar', 'Only hosts present', MeetingVisibility::PRIVATE),
+		], $this->provider->getPresets($this->user));
+	}
+
+	public function testCreateAppliesPresetProfiles(): void {
+		$this->configure('https://cms.example.com:445', 'https://join.example.com');
+		$this->appConfig->method('getAppValueArray')->willReturn([
+			['id' => 'webinar', 'name' => 'Webinar', 'callLegProfile' => 'p1'],
+		]);
+		$this->client->expects($this->once())
+			->method('post')
+			->with($this->anything(), $this->callback(fn (array $options): bool
+				=> $options['form_params'] === ['name' => 'Town hall', 'requireCallId' => 'true', 'callLegProfile' => 'p1']))
+			->willReturn($this->response('/api/v1/coSpaces/a1b2-c3'));
+		$this->client->method('get')->willReturn($this->response(body: '<coSpace id="a1b2-c3"><callId>123456</callId><secret>s3cret</secret></coSpace>'));
+
+		$this->provider->createMeeting($this->user, new MeetingDetails('Town hall', preset: 'webinar'));
+	}
+
+	public function testCreateRefusesUnknownPreset(): void {
+		$this->configure('https://cms.example.com:445', 'https://join.example.com');
+		$this->appConfig->method('getAppValueArray')->willReturn([]);
+		$this->client->expects($this->never())->method('post');
+
+		$this->expectException(OnlineMeetingException::class);
+		$this->provider->createMeeting($this->user, new MeetingDetails('Town hall', preset: 'webinar'));
 	}
 
 	public function testThrowsWhenCoSpaceHasNoCallId(): void {

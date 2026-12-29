@@ -25,6 +25,17 @@ occ config:app:set integration_ciscomeetingserver verify_tls --value=false
 
 The calendar offers Cisco Meeting Server meetings once `conferences_enabled` is on and `api_url` and `web_bridge_url` are set.
 
+### Presets
+
+Presets are the kinds of meetings users pick from when they add a meeting, e.g. a regular meeting and a webinar. Each preset creates the coSpace with the given call profile and call leg profile (ids from `/api/v1/callProfiles` and `/api/v1/callLegProfiles`); both are optional. `visibility` is `public` (anyone with the link can join) or `private` (only invited people, or people a host admits); leave it out unless the profiles guarantee it. The first preset is the default; without presets, users are not asked.
+
+```bash
+occ config:app:set integration_ciscomeetingserver presets --type=array --value='[
+  {"id": "meeting", "name": "Meeting"},
+  {"id": "webinar", "name": "Webinar", "description": "Only hosts can present", "callLegProfile": "2c1a…"}
+]'
+```
+
 ## Commands
 
 ```bash

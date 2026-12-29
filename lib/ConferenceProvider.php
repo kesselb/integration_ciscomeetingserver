@@ -12,9 +12,12 @@ namespace OCA\CiscoMeetingServer;
 use NCU\Calendar\OnlineMeeting\Exceptions\OnlineMeetingException;
 use NCU\Calendar\OnlineMeeting\ExistingMeeting;
 use NCU\Calendar\OnlineMeeting\IExistingMeetingProvider;
+use NCU\Calendar\OnlineMeeting\IMeetingPresetProvider;
 use NCU\Calendar\OnlineMeeting\JoinLink;
 use NCU\Calendar\OnlineMeeting\MeetingDetails;
 use NCU\Calendar\OnlineMeeting\MeetingFeature;
+use NCU\Calendar\OnlineMeeting\MeetingPreset;
+use NCU\Calendar\OnlineMeeting\MeetingVisibility;
 use NCU\Calendar\OnlineMeeting\OnlineMeeting;
 use OCA\CiscoMeetingServer\AppInfo\Application;
 use OCA\CiscoMeetingServer\Db\Room;
@@ -30,8 +33,9 @@ use Psr\Log\LoggerInterface;
 
 /**
  * @psalm-import-type Connection from CallBridgeClient
+ * @psalm-type Preset = array{id: non-empty-string, name: non-empty-string, description: string, visibility: ?MeetingVisibility, callProfile: string, callLegProfile: string}
  */
-class ConferenceProvider implements IExistingMeetingProvider {
+class ConferenceProvider implements IExistingMeetingProvider, IMeetingPresetProvider {
 	public const ID = 'ciscomeetingserver';
 	private const ROOM_LIMIT = 50;
 
@@ -68,11 +72,16 @@ class ConferenceProvider implements IExistingMeetingProvider {
 	public function createMeeting(IUser $organizer, MeetingDetails $details): OnlineMeeting {
 		$connection = $this->client->savedConnection();
 		$name = mb_substr($details->title, 0, 200);
+		$params = ['name' => $name, 'requireCallId' => 'true'];
+		if ($details->preset !== null) {
+			$preset = $this->presets()[$details->preset] ?? throw new OnlineMeetingException(
+				'Unknown preset ' . $details->preset,
+				$this->l10n->t('This kind of meeting is not available anymore.'),
+			);
+			$params += array_filter(['callProfile' => $preset['callProfile'], 'callLegProfile' => $preset['callLegProfile']]);
+		}
 		try {
-			$response = $this->client->post($connection, 'coSpaces', [
-				'name' => $name,
-				'requireCallId' => 'true',
-			]);
+			$response = $this->client->post($connection, 'coSpaces', $params);
 			// The Location header is the only place the new coSpace's id is returned
 			$id = basename($response->getHeader('Location'));
 			if ($id === '' || $id === '.') {
@@ -103,6 +112,37 @@ class ConferenceProvider implements IExistingMeetingProvider {
 		}
 
 		return $conference;
+	}
+
+	public function getPresets(IUser $user): array {
+		return array_values(array_map(
+			static fn (array $preset): MeetingPreset => new MeetingPreset($preset['id'], $preset['name'], $preset['description'], $preset['visibility']),
+			$this->presets(),
+		));
+	}
+
+	/**
+	 * @return array<non-empty-string, Preset>
+	 */
+	private function presets(): array {
+		$presets = [];
+		foreach ($this->appConfig->getAppValueArray(ConfigLexicon::PRESETS) as $preset) {
+			$id = $preset['id'] ?? null;
+			$name = $preset['name'] ?? null;
+			if (!is_string($id) || $id === '' || !is_string($name) || $name === '') {
+				continue;
+			}
+			$visibility = $preset['visibility'] ?? null;
+			$presets[$id] = [
+				'id' => $id,
+				'name' => $name,
+				'description' => (string)($preset['description'] ?? ''),
+				'visibility' => is_string($visibility) ? MeetingVisibility::tryFrom($visibility) : null,
+				'callProfile' => (string)($preset['callProfile'] ?? ''),
+				'callLegProfile' => (string)($preset['callLegProfile'] ?? ''),
+			];
+		}
+		return $presets;
 	}
 
 	public function getMeetings(IUser $user): array {
