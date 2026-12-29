@@ -89,7 +89,8 @@ class ConferenceProvider implements IExistingMeetingProvider, IMeetingPresetProv
 				throw new \RuntimeException('No coSpace id in the Location header');
 			}
 
-			$conference = $this->conference($connection, $id);
+			$coSpace = $this->fetchCoSpace($connection, $id);
+			$conference = $this->conference($id, $coSpace);
 		} catch (\Exception $e) {
 			$this->logger->error('Could not create a coSpace on Cisco Meeting Server', ['exception' => $e]);
 			throw new OnlineMeetingException(
@@ -100,7 +101,7 @@ class ConferenceProvider implements IExistingMeetingProvider, IMeetingPresetProv
 		}
 
 		try {
-			$this->coSpaceService->remember($organizer->getUID(), $id, $name);
+			$this->coSpaceService->remember($organizer->getUID(), $id, (string)$coSpace->callId, $name);
 		} catch (\Exception $e) {
 			$this->logger->error('Could not remember coSpace ' . $id, ['exception' => $e]);
 		}
@@ -130,7 +131,7 @@ class ConferenceProvider implements IExistingMeetingProvider, IMeetingPresetProv
 		}
 
 		try {
-			$conference = $this->conference($this->client->savedConnection(), $meetingId);
+			$conference = $this->conference($meetingId, $this->fetchCoSpace($this->client->savedConnection(), $meetingId));
 		} catch (\Exception $e) {
 			if ($e->getCode() === 404) {
 				$this->coSpaceService->forget($coSpace);
@@ -152,8 +153,14 @@ class ConferenceProvider implements IExistingMeetingProvider, IMeetingPresetProv
 	 * @param Connection $connection
 	 * @throws \Exception
 	 */
-	private function conference(#[\SensitiveParameter] array $connection, string $id): OnlineMeeting {
-		$coSpace = $this->client->get($connection, 'coSpaces/' . rawurlencode($id));
+	private function fetchCoSpace(#[\SensitiveParameter] array $connection, string $id): \SimpleXMLElement {
+		return $this->client->get($connection, 'coSpaces/' . rawurlencode($id));
+	}
+
+	/**
+	 * @throws \RuntimeException if the coSpace cannot be joined by link
+	 */
+	private function conference(string $id, \SimpleXMLElement $coSpace): OnlineMeeting {
 		$callId = (string)$coSpace->callId;
 		$secret = (string)$coSpace->secret;
 		if ($callId === '' || $secret === '') {

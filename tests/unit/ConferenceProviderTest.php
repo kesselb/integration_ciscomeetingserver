@@ -198,6 +198,7 @@ class ConferenceProviderTest extends TestCase {
 			->with($this->callback(fn (CoSpace $coSpace): bool
 				=> $coSpace->getUserId() === 'alice'
 				&& $coSpace->getCospaceId() === 'a1b2-c3'
+				&& $coSpace->getCallId() === '123456'
 				&& $coSpace->getName() === 'Weekly sync'
 				&& $coSpace->getCreatedAt() === 1767225600
 				&& $coSpace->getLastUsedAt() === 1767225600));

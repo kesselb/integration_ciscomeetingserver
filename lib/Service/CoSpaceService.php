@@ -27,11 +27,12 @@ class CoSpaceService {
 	/**
 	 * @throws \Exception
 	 */
-	public function remember(string $userId, string $cospaceId, string $name): void {
+	public function remember(string $userId, string $cospaceId, string $callId, string $name): void {
 		$now = $this->timeFactory->getTime();
 		$coSpace = new CoSpace();
 		$coSpace->setUserId($userId);
 		$coSpace->setCospaceId($cospaceId);
+		$coSpace->setCallId($callId);
 		$coSpace->setName($name);
 		$coSpace->setCreatedAt($now);
 		$coSpace->setLastUsedAt($now);

@@ -39,6 +39,11 @@ class Version1000Date20261229000000 extends SimpleMigrationStep {
 			'notnull' => true,
 			'length' => 64,
 		]);
+		$table->addColumn('call_id', Types::STRING, [
+			'notnull' => true,
+			'length' => 64,
+			'default' => '',
+		]);
 		$table->addColumn('name', Types::STRING, [
 			'notnull' => true,
 			'length' => 200,
@@ -55,6 +60,7 @@ class Version1000Date20261229000000 extends SimpleMigrationStep {
 		$table->setPrimaryKey(['id']);
 		$table->addUniqueIndex(['cospace_id'], 'cms_cospaces_cospace');
 		$table->addIndex(['user_id', 'last_used_at'], 'cms_cospaces_user_used');
+		$table->addIndex(['call_id'], 'cms_cospaces_call_id');
 
 		return $schema;
 	}
