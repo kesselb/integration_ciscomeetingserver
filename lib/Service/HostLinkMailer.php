@@ -33,7 +33,7 @@ class HostLinkMailer {
 	 * @return bool false if the user has no email address
 	 * @throws \Exception if sending fails
 	 */
-	public function send(IUser $user, MeetingDetails $details, string $hostUrl, string $guestUrl): bool {
+	public function send(IUser $user, MeetingDetails $details, #[\SensitiveParameter] string $hostUrl, #[\SensitiveParameter] string $guestUrl): bool {
 		$email = $user->getEMailAddress();
 		if ($email === null || $email === '') {
 			return false;
@@ -66,7 +66,7 @@ class HostLinkMailer {
 		return true;
 	}
 
-	private function eventDetails(IL10N $l, IUser $user, string $title, MeetingDetails $details, string $guestUrl): EMailDetails {
+	private function eventDetails(IL10N $l, IUser $user, string $title, MeetingDetails $details, #[\SensitiveParameter] string $guestUrl): EMailDetails {
 		$card = new EMailDetails($title);
 		if ($details->start !== null) {
 			$timeZone = $this->dateTimeZone->getTimeZone($details->start->getTimestamp(), $user->getUID());

@@ -44,7 +44,7 @@ class CallBridgeClient {
 	 * @param array<string, string> $form
 	 * @throws \Exception
 	 */
-	public function post(array $connection, string $path, array $form): IResponse {
+	public function post(#[\SensitiveParameter] array $connection, string $path, array $form): IResponse {
 		return $this->clientService->newClient()->post($this->url($connection, $path), $this->options($connection) + ['form_params' => $form]);
 	}
 
@@ -52,7 +52,7 @@ class CallBridgeClient {
 	 * @param Connection $connection
 	 * @throws \Exception
 	 */
-	public function get(array $connection, string $path): \SimpleXMLElement {
+	public function get(#[\SensitiveParameter] array $connection, string $path): \SimpleXMLElement {
 		$body = (string)$this->clientService->newClient()->get($this->url($connection, $path), $this->options($connection))->getBody();
 		$xml = simplexml_load_string($body, options: LIBXML_NONET);
 		if ($xml === false) {
@@ -65,21 +65,21 @@ class CallBridgeClient {
 	 * @param Connection $connection
 	 * @throws \Exception
 	 */
-	public function delete(array $connection, string $path): void {
+	public function delete(#[\SensitiveParameter] array $connection, string $path): void {
 		$this->clientService->newClient()->delete($this->url($connection, $path), $this->options($connection));
 	}
 
 	/**
 	 * @param Connection $connection
 	 */
-	private function url(array $connection, string $path): string {
+	private function url(#[\SensitiveParameter] array $connection, string $path): string {
 		return rtrim($connection['apiUrl'], '/') . '/api/v1/' . $path;
 	}
 
 	/**
 	 * @param Connection $connection
 	 */
-	private function options(array $connection): array {
+	private function options(#[\SensitiveParameter] array $connection): array {
 		return [
 			'auth' => [$connection['user'], $connection['password']],
 			'verify' => $connection['verifyTls'],

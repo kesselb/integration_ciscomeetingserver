@@ -57,7 +57,7 @@ class SettingsController extends OCSController {
 	 */
 	#[ApiRoute(verb: 'PUT', url: '/settings')]
 	#[AuthorizedAdminSetting(settings: Admin::class)]
-	public function save(string $apiUrl, string $apiUser, ?string $apiPassword, string $webBridgeUrl, bool $verifyTls, bool $enabled, string $displayName = '', bool $allowLocalAddress = false): DataResponse {
+	public function save(string $apiUrl, string $apiUser, #[\SensitiveParameter] ?string $apiPassword, string $webBridgeUrl, bool $verifyTls, bool $enabled, string $displayName = '', bool $allowLocalAddress = false): DataResponse {
 		if (!$this->isValidUrl($apiUrl) || !$this->isValidUrl($webBridgeUrl)) {
 			return new DataResponse(['message' => $this->l10n->t('Please enter valid http(s) URLs.')], Http::STATUS_BAD_REQUEST);
 		}
@@ -95,7 +95,7 @@ class SettingsController extends OCSController {
 	 */
 	#[ApiRoute(verb: 'POST', url: '/settings/test')]
 	#[AuthorizedAdminSetting(settings: Admin::class)]
-	public function test(string $apiUrl, string $apiUser, ?string $apiPassword, bool $verifyTls, bool $allowLocalAddress = false): DataResponse {
+	public function test(string $apiUrl, string $apiUser, #[\SensitiveParameter] ?string $apiPassword, bool $verifyTls, bool $allowLocalAddress = false): DataResponse {
 		if ($apiUrl === '' || !$this->isValidUrl($apiUrl)) {
 			return new DataResponse(['message' => $this->l10n->t('Please enter a valid http(s) URL.')], Http::STATUS_BAD_REQUEST);
 		}
@@ -196,7 +196,7 @@ class SettingsController extends OCSController {
 	 * @param 'callProfile'|'callLegProfile' $type
 	 * @throws \Exception if the server cannot be asked
 	 */
-	private function profileExists(array $connection, string $type, string $profileId): bool {
+	private function profileExists(#[\SensitiveParameter] array $connection, string $type, string $profileId): bool {
 		try {
 			return $this->client->get($connection, $type . 's/' . rawurlencode($profileId))->getName() === $type;
 		} catch (\Exception $e) {
@@ -213,7 +213,7 @@ class SettingsController extends OCSController {
 	 * @return list<array{id: string, name: string}>
 	 * @throws \Exception
 	 */
-	private function profileList(array $connection, string $type): array {
+	private function profileList(#[\SensitiveParameter] array $connection, string $type): array {
 		// ponytail: first page only, follow offset/total if an installation has more than PROFILE_LIMIT profiles
 		$xml = $this->client->get($connection, $type . 's?limit=' . self::PROFILE_LIMIT);
 		$profiles = [];

@@ -162,7 +162,7 @@ class ConferenceProvider implements IExistingMeetingProvider, IMeetingPresetProv
 	 * @param Connection $connection
 	 * @throws \Exception
 	 */
-	private function conference(array $connection, string $id): OnlineMeeting {
+	private function conference(#[\SensitiveParameter] array $connection, string $id): OnlineMeeting {
 		$coSpace = $this->client->get($connection, 'coSpaces/' . rawurlencode($id));
 		$callId = (string)$coSpace->callId;
 		$secret = (string)$coSpace->secret;
