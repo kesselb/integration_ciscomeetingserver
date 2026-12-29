@@ -78,12 +78,11 @@ if ($method === 'GET' && $path === '/api/v1/system/status') {
 	}
 } elseif ($method === 'GET' && preg_match('#^/api/v1/(callProfile|callLegProfile)s(?:/([^/]+))?$#', $path, $m)) {
 	$type = $m[1];
-	// The 3.12 API reference lists no name for call leg profiles
 	$profiles = [
 		'callProfile' => ['cp-meeting' => 'Meeting', 'cp-webinar' => 'Webinar'],
-		'callLegProfile' => ['clp-host' => null, 'clp-guest-lobby' => null],
+		'callLegProfile' => ['clp-host' => 'Host', 'clp-guest-lobby' => 'Guest with lobby'],
 	][$type];
-	$xml = fn (string $id): string => "<$type id=\"$id\">" . ($profiles[$id] === null ? '' : "<name>{$profiles[$id]}</name>") . "</$type>";
+	$xml = fn (string $id): string => "<$type id=\"$id\"><name>{$profiles[$id]}</name></$type>";
 	if (!isset($m[2])) {
 		reply(200, "<{$type}s total=\"" . count($profiles) . '">' . implode('', array_map($xml, array_keys($profiles))) . "</{$type}s>");
 	} elseif (array_key_exists($m[2], $profiles)) {
