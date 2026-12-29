@@ -190,6 +190,7 @@ async function savePresets(): Promise<void> {
 	<NcSettingsSection
 		:name="t(APP_ID, 'Cisco Meeting Server')"
 		:description="t(APP_ID, 'Organizers can create a meeting space on Cisco Meeting Server from the calendar event editor.')">
+		<h3>{{ t(APP_ID, 'Connection') }}</h3>
 		<form class="cms-settings" @submit.prevent="save">
 			<NcTextField
 				v-model="config.apiUrl"
@@ -237,10 +238,10 @@ async function savePresets(): Promise<void> {
 				</NcButton>
 			</div>
 		</form>
-	</NcSettingsSection>
-	<NcSettingsSection
-		:name="t(APP_ID, 'Presets')"
-		:description="t(APP_ID, 'Kinds of meetings users can choose from when they add a meeting, e.g. a regular meeting and a webinar. The first one is the default. Without presets, users are not asked.')">
+		<h3>{{ t(APP_ID, 'Presets') }}</h3>
+		<p class="cms-settings__description">
+			{{ t(APP_ID, 'Kinds of meetings users can choose from when they add a meeting, e.g. a regular meeting and a webinar. The first one is the default. Without presets, users are not asked.') }}
+		</p>
 		<form class="cms-settings" @submit.prevent="savePresets">
 			<fieldset
 				v-for="(preset, index) in config.presets"
@@ -309,6 +310,12 @@ async function savePresets(): Promise<void> {
 	&__actions {
 		display: flex;
 		gap: calc(var(--default-grid-baseline) * 2);
+	}
+
+	&__description {
+		max-width: 600px;
+		margin-bottom: calc(var(--default-grid-baseline) * 3);
+		color: var(--color-text-maxcontrast);
 	}
 }
 
