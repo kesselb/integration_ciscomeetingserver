@@ -247,6 +247,7 @@ class ConferenceProviderTest extends TestCase {
 
 		$conference = $this->provider->getMeeting($this->user, 'a1b2-c3');
 
+		$this->assertNotNull($conference);
 		$this->assertSame('https://join.example.com/meeting/123456?secret=s3cret', $conference->links[0]->uri);
 		$this->assertSame(1767225600, $coSpace->getLastUsedAt());
 	}
@@ -255,8 +256,7 @@ class ConferenceProviderTest extends TestCase {
 		$this->coSpaceMapper->method('findForUser')->willThrowException(new DoesNotExistException(''));
 		$this->client->expects($this->never())->method('get');
 
-		$this->expectException(OnlineMeetingException::class);
-		$this->provider->getMeeting($this->user, 'a1b2-c3');
+		$this->assertNull($this->provider->getMeeting($this->user, 'a1b2-c3'));
 	}
 
 	public function testCoSpaceIsForgottenWhenGoneFromServer(): void {
@@ -266,8 +266,7 @@ class ConferenceProviderTest extends TestCase {
 		$this->client->method('get')->willThrowException(new \RuntimeException('Not Found', 404));
 		$this->coSpaceMapper->expects($this->once())->method('delete')->with($coSpace);
 
-		$this->expectException(OnlineMeetingException::class);
-		$this->provider->getMeeting($this->user, 'a1b2-c3');
+		$this->assertNull($this->provider->getMeeting($this->user, 'a1b2-c3'));
 	}
 
 	public function testCoSpaceIsKeptWhenServerFails(): void {

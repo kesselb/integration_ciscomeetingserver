@@ -123,11 +123,11 @@ class ConferenceProvider implements IExistingMeetingProvider, IMeetingPresetProv
 		);
 	}
 
-	public function getMeeting(IUser $user, string $meetingId): OnlineMeeting {
+	public function getMeeting(IUser $user, string $meetingId): ?OnlineMeeting {
 		try {
 			$coSpace = $this->coSpaceService->find($user->getUID(), $meetingId);
 		} catch (DoesNotExistException) {
-			throw new OnlineMeetingException('Unknown coSpace ' . $meetingId, $this->l10n->t('This meeting does not exist anymore.'));
+			return null;
 		}
 
 		try {
@@ -135,7 +135,7 @@ class ConferenceProvider implements IExistingMeetingProvider, IMeetingPresetProv
 		} catch (\Exception $e) {
 			if ($e->getCode() === 404) {
 				$this->coSpaceService->forget($coSpace);
-				throw new OnlineMeetingException($e->getMessage(), $this->l10n->t('This meeting does not exist anymore.'), previous: $e);
+				return null;
 			}
 			$this->logger->error('Could not load coSpace ' . $meetingId . ' from Cisco Meeting Server', ['exception' => $e]);
 			throw new OnlineMeetingException(
