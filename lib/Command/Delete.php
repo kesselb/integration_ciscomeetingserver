@@ -9,8 +9,8 @@ declare(strict_types=1);
 
 namespace OCA\CiscoMeetingServer\Command;
 
-use OCA\CiscoMeetingServer\Db\RoomMapper;
 use OCA\CiscoMeetingServer\Service\CallBridgeClient;
+use OCA\CiscoMeetingServer\Service\CoSpaceService;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputArgument;
 use Symfony\Component\Console\Input\InputInterface;
@@ -19,7 +19,7 @@ use Symfony\Component\Console\Output\OutputInterface;
 class Delete extends Command {
 	public function __construct(
 		private CallBridgeClient $client,
-		private RoomMapper $roomMapper,
+		private CoSpaceService $coSpaceService,
 	) {
 		parent::__construct();
 	}
@@ -39,7 +39,7 @@ class Delete extends Command {
 			return self::FAILURE;
 		}
 
-		$this->roomMapper->deleteByCospaceId($id);
+		$this->coSpaceService->forgetCoSpace($id);
 		$output->writeln('Deleted coSpace ' . $id);
 		return self::SUCCESS;
 	}

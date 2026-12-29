@@ -9,7 +9,7 @@ declare(strict_types=1);
 
 namespace OCA\CiscoMeetingServer\Listener;
 
-use OCA\CiscoMeetingServer\Db\RoomMapper;
+use OCA\CiscoMeetingServer\Service\CoSpaceService;
 use OCP\EventDispatcher\Event;
 use OCP\EventDispatcher\IEventListener;
 use OCP\User\Events\UserDeletedEvent;
@@ -19,13 +19,13 @@ use OCP\User\Events\UserDeletedEvent;
  */
 class UserDeletedListener implements IEventListener {
 	public function __construct(
-		private RoomMapper $mapper,
+		private CoSpaceService $coSpaceService,
 	) {
 	}
 
 	public function handle(Event $event): void {
 		if ($event instanceof UserDeletedEvent) {
-			$this->mapper->deleteByUser($event->getUser()->getUID());
+			$this->coSpaceService->forgetUser($event->getUser()->getUID());
 		}
 	}
 }
