@@ -86,6 +86,28 @@ class HostLinkMailerTest extends TestCase {
 		];
 	}
 
+	public static function dataWhenAllDay(): array {
+		return [
+			'one day' => ['2027-01-14', '2027-01-15', 'Thursday, January 14, 2027 (all day)'],
+			'two days' => ['2027-01-14', '2027-01-16', 'Thursday, January 14, 2027 – Friday, January 15, 2027 (all day)'],
+			'no end' => ['2027-01-14', null, 'Thursday, January 14, 2027 (all day)'],
+		];
+	}
+
+	#[DataProvider('dataWhenAllDay')]
+	public function testWhenAllDayShowsDatesWithoutConverting(string $start, ?string $end, string $expected): void {
+		$card = null;
+		$this->template->method('addBodyDetails')->willReturnCallback(function (EMailDetails $details) use (&$card): void {
+			$card = $details;
+		});
+		$zone = new \DateTimeZone('Pacific/Auckland');
+
+		$this->hostLinkMailer->send($this->user('alice@example.com'), new MeetingDetails('Offsite', new \DateTimeImmutable($start, $zone), $end === null ? null : new \DateTimeImmutable($end, $zone), allDay: true), 'https://host', 'https://guest');
+
+		$this->assertInstanceOf(EMailDetails::class, $card);
+		$this->assertSame($expected, $card->getRows()[0]->getParts()[0]['text']);
+	}
+
 	#[DataProvider('dataWhen')]
 	public function testWhenIsAbsoluteWithTimeZone(string $start, ?string $end, string $expected): void {
 		$card = null;

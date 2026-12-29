@@ -68,7 +68,11 @@ class HostLinkMailer {
 
 	private function eventDetails(IL10N $l, IUser $user, string $title, MeetingDetails $details, #[\SensitiveParameter] string $guestUrl): EMailDetails {
 		$card = new EMailDetails($title);
-		if ($details->start !== null) {
+		if ($details->start !== null && $details->allDay) {
+			$start = $details->start;
+			$card->setDateBadge((string)$l->l('date', $start, ['width' => '~MMM']), (string)$l->l('date', $start, ['width' => '~d']));
+			$card->addRow($l->t('When'))->text($this->whenAllDay($l, $start, $details->end?->modify('-1 day')));
+		} elseif ($details->start !== null) {
 			$timeZone = $this->dateTimeZone->getTimeZone($details->start->getTimestamp(), $user->getUID());
 			$start = $details->start->setTimezone($timeZone);
 			$card->setDateBadge((string)$l->l('date', $start, ['width' => '~MMM']), (string)$l->l('date', $start, ['width' => '~d']));
@@ -76,6 +80,17 @@ class HostLinkMailer {
 		}
 		$card->addRow($l->t('Guest link'))->link($guestUrl, $guestUrl);
 		return $card;
+	}
+
+	private function whenAllDay(IL10N $l, \DateTimeImmutable $first, ?\DateTimeImmutable $last): string {
+		$date = fn (\DateTimeImmutable $day): string => (string)$l->l('date', $day, ['width' => 'full']);
+
+		if ($last === null || $last->format('Y-m-d') <= $first->format('Y-m-d')) {
+			// TRANSLATORS All-day meeting on one day, e.g. "Thursday, January 14, 2027 (all day)"
+			return $l->t('%s (all day)', [$date($first)]);
+		}
+		// TRANSLATORS All-day meeting over several days, e.g. "Thursday, January 14, 2027 – Friday, January 15, 2027 (all day)"
+		return $l->t('%1$s – %2$s (all day)', [$date($first), $date($last)]);
 	}
 
 	private function when(IL10N $l, \DateTimeImmutable $start, ?\DateTimeImmutable $end, string $timeZone): string {
