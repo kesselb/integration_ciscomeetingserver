@@ -9,8 +9,8 @@ declare(strict_types=1);
 
 namespace OCA\CiscoMeetingServer\Service;
 
-use OCA\CiscoMeetingServer\Db\Room;
-use OCA\CiscoMeetingServer\Db\RoomMapper;
+use OCA\CiscoMeetingServer\Db\CoSpace;
+use OCA\CiscoMeetingServer\Db\CoSpaceMapper;
 use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\AppFramework\Utility\ITimeFactory;
 
@@ -19,7 +19,7 @@ use OCP\AppFramework\Utility\ITimeFactory;
  */
 class CoSpaceService {
 	public function __construct(
-		private RoomMapper $mapper,
+		private CoSpaceMapper $mapper,
 		private ITimeFactory $timeFactory,
 	) {
 	}
@@ -29,17 +29,17 @@ class CoSpaceService {
 	 */
 	public function remember(string $userId, string $cospaceId, string $name): void {
 		$now = $this->timeFactory->getTime();
-		$room = new Room();
-		$room->setUserId($userId);
-		$room->setCospaceId($cospaceId);
-		$room->setName($name);
-		$room->setCreatedAt($now);
-		$room->setLastUsedAt($now);
-		$this->mapper->insert($room);
+		$coSpace = new CoSpace();
+		$coSpace->setUserId($userId);
+		$coSpace->setCospaceId($cospaceId);
+		$coSpace->setName($name);
+		$coSpace->setCreatedAt($now);
+		$coSpace->setLastUsedAt($now);
+		$this->mapper->insert($coSpace);
 	}
 
 	/**
-	 * @return list<Room> most recently used first
+	 * @return list<CoSpace> most recently used first
 	 */
 	public function recent(string $userId, int $limit): array {
 		return $this->mapper->findByUser($userId, $limit);
@@ -48,17 +48,17 @@ class CoSpaceService {
 	/**
 	 * @throws DoesNotExistException if the user did not create this coSpace from Nextcloud
 	 */
-	public function find(string $userId, string $cospaceId): Room {
+	public function find(string $userId, string $cospaceId): CoSpace {
 		return $this->mapper->findForUser($userId, $cospaceId);
 	}
 
-	public function markUsed(Room $room): void {
-		$room->setLastUsedAt($this->timeFactory->getTime());
-		$this->mapper->update($room);
+	public function markUsed(CoSpace $coSpace): void {
+		$coSpace->setLastUsedAt($this->timeFactory->getTime());
+		$this->mapper->update($coSpace);
 	}
 
-	public function forget(Room $room): void {
-		$this->mapper->delete($room);
+	public function forget(CoSpace $coSpace): void {
+		$this->mapper->delete($coSpace);
 	}
 
 	public function forgetCoSpace(string $cospaceId): void {

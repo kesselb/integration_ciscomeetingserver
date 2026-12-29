@@ -15,17 +15,17 @@ use OCP\DB\Types;
 use OCP\Migration\IOutput;
 use OCP\Migration\SimpleMigrationStep;
 
-class Version1000Date20261222000000 extends SimpleMigrationStep {
+class Version1000Date20261229000000 extends SimpleMigrationStep {
 	#[\Override]
 	public function changeSchema(IOutput $output, Closure $schemaClosure, array $options): ?ISchemaWrapper {
 		/** @var ISchemaWrapper $schema */
 		$schema = $schemaClosure();
 
-		if ($schema->hasTable('ciscomeetingserver_rooms')) {
+		if ($schema->hasTable('ciscomeetingserver_cospaces')) {
 			return null;
 		}
 
-		$table = $schema->createTable('ciscomeetingserver_rooms');
+		$table = $schema->createTable('ciscomeetingserver_cospaces');
 		$table->addColumn('id', Types::BIGINT, [
 			'autoincrement' => true,
 			'notnull' => true,
@@ -53,8 +53,8 @@ class Version1000Date20261222000000 extends SimpleMigrationStep {
 			'unsigned' => true,
 		]);
 		$table->setPrimaryKey(['id']);
-		$table->addUniqueIndex(['cospace_id'], 'cms_rooms_cospace');
-		$table->addIndex(['user_id', 'last_used_at'], 'cms_rooms_user_used');
+		$table->addUniqueIndex(['cospace_id'], 'cms_cospaces_cospace');
+		$table->addIndex(['user_id', 'last_used_at'], 'cms_cospaces_user_used');
 
 		return $schema;
 	}

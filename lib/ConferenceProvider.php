@@ -19,7 +19,7 @@ use NCU\Calendar\OnlineMeeting\MeetingFeature;
 use NCU\Calendar\OnlineMeeting\MeetingPreset;
 use NCU\Calendar\OnlineMeeting\OnlineMeeting;
 use OCA\CiscoMeetingServer\AppInfo\Application;
-use OCA\CiscoMeetingServer\Db\Room;
+use OCA\CiscoMeetingServer\Db\CoSpace;
 use OCA\CiscoMeetingServer\Service\CallBridgeClient;
 use OCA\CiscoMeetingServer\Service\CoSpaceService;
 use OCA\CiscoMeetingServer\Service\PresetStore;
@@ -35,7 +35,7 @@ use Psr\Log\LoggerInterface;
  */
 class ConferenceProvider implements IExistingMeetingProvider, IMeetingPresetProvider {
 	public const ID = 'ciscomeetingserver';
-	private const ROOM_LIMIT = 50;
+	private const COSPACE_LIMIT = 50;
 
 	public function __construct(
 		private IAppConfig $appConfig,
@@ -117,14 +117,14 @@ class ConferenceProvider implements IExistingMeetingProvider, IMeetingPresetProv
 
 	public function getMeetings(IUser $user): array {
 		return array_map(
-			static fn (Room $room): ExistingMeeting => new ExistingMeeting($room->getCospaceId(), $room->getName()),
-			$this->coSpaceService->recent($user->getUID(), self::ROOM_LIMIT),
+			static fn (CoSpace $coSpace): ExistingMeeting => new ExistingMeeting($coSpace->getCospaceId(), $coSpace->getName()),
+			$this->coSpaceService->recent($user->getUID(), self::COSPACE_LIMIT),
 		);
 	}
 
 	public function getMeeting(IUser $user, string $meetingId): OnlineMeeting {
 		try {
-			$room = $this->coSpaceService->find($user->getUID(), $meetingId);
+			$coSpace = $this->coSpaceService->find($user->getUID(), $meetingId);
 		} catch (DoesNotExistException) {
 			throw new OnlineMeetingException('Unknown coSpace ' . $meetingId, $this->l10n->t('This meeting does not exist anymore.'));
 		}
@@ -133,7 +133,7 @@ class ConferenceProvider implements IExistingMeetingProvider, IMeetingPresetProv
 			$conference = $this->conference($this->client->savedConnection(), $meetingId);
 		} catch (\Exception $e) {
 			if ($e->getCode() === 404) {
-				$this->coSpaceService->forget($room);
+				$this->coSpaceService->forget($coSpace);
 				throw new OnlineMeetingException($e->getMessage(), $this->l10n->t('This meeting does not exist anymore.'), previous: $e);
 			}
 			$this->logger->error('Could not load coSpace ' . $meetingId . ' from Cisco Meeting Server', ['exception' => $e]);
@@ -144,7 +144,7 @@ class ConferenceProvider implements IExistingMeetingProvider, IMeetingPresetProv
 			);
 		}
 
-		$this->coSpaceService->markUsed($room);
+		$this->coSpaceService->markUsed($coSpace);
 		return $conference;
 	}
 

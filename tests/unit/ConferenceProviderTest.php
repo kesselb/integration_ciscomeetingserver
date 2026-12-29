@@ -15,8 +15,8 @@ use NCU\Calendar\OnlineMeeting\MeetingFeature;
 use NCU\Calendar\OnlineMeeting\MeetingPreset;
 use OCA\CiscoMeetingServer\ConferenceProvider;
 use OCA\CiscoMeetingServer\ConfigLexicon;
-use OCA\CiscoMeetingServer\Db\Room;
-use OCA\CiscoMeetingServer\Db\RoomMapper;
+use OCA\CiscoMeetingServer\Db\CoSpace;
+use OCA\CiscoMeetingServer\Db\CoSpaceMapper;
 use OCA\CiscoMeetingServer\Service\CallBridgeClient;
 use OCA\CiscoMeetingServer\Service\CoSpaceService;
 use OCA\CiscoMeetingServer\Service\PresetStore;
@@ -36,7 +36,7 @@ use Psr\Log\LoggerInterface;
 class ConferenceProviderTest extends TestCase {
 	private IAppConfig&MockObject $appConfig;
 	private IClient&MockObject $client;
-	private RoomMapper&MockObject $roomMapper;
+	private CoSpaceMapper&MockObject $coSpaceMapper;
 	private IUser&MockObject $user;
 	private ConferenceProvider $provider;
 	private bool $enabled = true;
@@ -50,13 +50,13 @@ class ConferenceProviderTest extends TestCase {
 		$l10n = $this->createMock(IL10N::class);
 		$l10n->method('t')->willReturnArgument(0);
 
-		$this->roomMapper = $this->createMock(RoomMapper::class);
+		$this->coSpaceMapper = $this->createMock(CoSpaceMapper::class);
 		$timeFactory = $this->createMock(ITimeFactory::class);
 		$timeFactory->method('getTime')->willReturn(1767225600);
 		$this->user = $this->createMock(IUser::class);
 		$this->user->method('getUID')->willReturn('alice');
 
-		$this->provider = new ConferenceProvider($this->appConfig, new CallBridgeClient($this->appConfig, $clientService), $l10n, $this->createMock(IURLGenerator::class), $this->createMock(LoggerInterface::class), new CoSpaceService($this->roomMapper, $timeFactory), new PresetStore($this->appConfig));
+		$this->provider = new ConferenceProvider($this->appConfig, new CallBridgeClient($this->appConfig, $clientService), $l10n, $this->createMock(IURLGenerator::class), $this->createMock(LoggerInterface::class), new CoSpaceService($this->coSpaceMapper, $timeFactory), new PresetStore($this->appConfig));
 	}
 
 	private function configure(string $apiUrl, string $webBridgeUrl): void {
@@ -193,14 +193,14 @@ class ConferenceProviderTest extends TestCase {
 		$this->configure('https://cms.example.com:445', 'https://join.example.com');
 		$this->client->method('post')->willReturn($this->response('/api/v1/coSpaces/a1b2-c3'));
 		$this->client->method('get')->willReturn($this->response(body: '<coSpace id="a1b2-c3"><callId>123456</callId><secret>s3cret</secret></coSpace>'));
-		$this->roomMapper->expects($this->once())
+		$this->coSpaceMapper->expects($this->once())
 			->method('insert')
-			->with($this->callback(fn (Room $room): bool
-				=> $room->getUserId() === 'alice'
-				&& $room->getCospaceId() === 'a1b2-c3'
-				&& $room->getName() === 'Weekly sync'
-				&& $room->getCreatedAt() === 1767225600
-				&& $room->getLastUsedAt() === 1767225600));
+			->with($this->callback(fn (CoSpace $coSpace): bool
+				=> $coSpace->getUserId() === 'alice'
+				&& $coSpace->getCospaceId() === 'a1b2-c3'
+				&& $coSpace->getName() === 'Weekly sync'
+				&& $coSpace->getCreatedAt() === 1767225600
+				&& $coSpace->getLastUsedAt() === 1767225600));
 
 		$this->provider->createMeeting($this->user, new MeetingDetails('Weekly sync'));
 	}
@@ -209,71 +209,71 @@ class ConferenceProviderTest extends TestCase {
 		$this->configure('https://cms.example.com:445', 'https://join.example.com');
 		$this->client->method('post')->willReturn($this->response('/api/v1/coSpaces/a1b2-c3'));
 		$this->client->method('get')->willReturn($this->response(body: '<coSpace id="a1b2-c3"><callId>123456</callId><secret>s3cret</secret></coSpace>'));
-		$this->roomMapper->method('insert')->willThrowException(new \RuntimeException('Database down'));
+		$this->coSpaceMapper->method('insert')->willThrowException(new \RuntimeException('Database down'));
 
 		$conference = $this->provider->createMeeting($this->user, new MeetingDetails('Weekly sync'));
 
 		$this->assertSame('a1b2-c3', $conference->id);
 	}
 
-	public function testRoomsAreTheUsersRememberedCoSpaces(): void {
-		$room = new Room();
-		$room->setCospaceId('a1b2-c3');
-		$room->setName('Weekly sync');
-		$this->roomMapper->expects($this->once())
+	public function testMeetingsAreTheUsersRememberedCoSpaces(): void {
+		$coSpace = new CoSpace();
+		$coSpace->setCospaceId('a1b2-c3');
+		$coSpace->setName('Weekly sync');
+		$this->coSpaceMapper->expects($this->once())
 			->method('findByUser')
 			->with('alice', 50)
-			->willReturn([$room]);
+			->willReturn([$coSpace]);
 
-		$rooms = $this->provider->getMeetings($this->user);
+		$coSpaces = $this->provider->getMeetings($this->user);
 
-		$this->assertCount(1, $rooms);
-		$this->assertSame('a1b2-c3', $rooms[0]->id);
-		$this->assertSame('Weekly sync', $rooms[0]->name);
+		$this->assertCount(1, $coSpaces);
+		$this->assertSame('a1b2-c3', $coSpaces[0]->id);
+		$this->assertSame('Weekly sync', $coSpaces[0]->name);
 	}
 
-	public function testConferenceOfRoomHasJoinLinkAndMarksRoomUsed(): void {
+	public function testMeetingOfCoSpaceHasJoinLinkAndMarksCoSpaceUsed(): void {
 		$this->configure('https://cms.example.com:445', 'https://join.example.com');
-		$room = new Room();
-		$room->setCospaceId('a1b2-c3');
-		$room->setLastUsedAt(1);
-		$this->roomMapper->method('findForUser')->with('alice', 'a1b2-c3')->willReturn($room);
+		$coSpace = new CoSpace();
+		$coSpace->setCospaceId('a1b2-c3');
+		$coSpace->setLastUsedAt(1);
+		$this->coSpaceMapper->method('findForUser')->with('alice', 'a1b2-c3')->willReturn($coSpace);
 		$this->client->expects($this->once())
 			->method('get')
 			->with('https://cms.example.com:445/api/v1/coSpaces/a1b2-c3')
 			->willReturn($this->response(body: '<coSpace id="a1b2-c3"><callId>123456</callId><secret>s3cret</secret></coSpace>'));
-		$this->roomMapper->expects($this->once())->method('update')->with($room);
+		$this->coSpaceMapper->expects($this->once())->method('update')->with($coSpace);
 
 		$conference = $this->provider->getMeeting($this->user, 'a1b2-c3');
 
 		$this->assertSame('https://join.example.com/meeting/123456?secret=s3cret', $conference->links[0]->uri);
-		$this->assertSame(1767225600, $room->getLastUsedAt());
+		$this->assertSame(1767225600, $coSpace->getLastUsedAt());
 	}
 
-	public function testConferenceOfAnotherUsersRoomIsRefused(): void {
-		$this->roomMapper->method('findForUser')->willThrowException(new DoesNotExistException(''));
+	public function testMeetingOfAnotherUsersCoSpaceIsRefused(): void {
+		$this->coSpaceMapper->method('findForUser')->willThrowException(new DoesNotExistException(''));
 		$this->client->expects($this->never())->method('get');
 
 		$this->expectException(OnlineMeetingException::class);
 		$this->provider->getMeeting($this->user, 'a1b2-c3');
 	}
 
-	public function testRoomIsForgottenWhenCoSpaceIsGone(): void {
+	public function testCoSpaceIsForgottenWhenGoneFromServer(): void {
 		$this->configure('https://cms.example.com:445', 'https://join.example.com');
-		$room = new Room();
-		$this->roomMapper->method('findForUser')->willReturn($room);
+		$coSpace = new CoSpace();
+		$this->coSpaceMapper->method('findForUser')->willReturn($coSpace);
 		$this->client->method('get')->willThrowException(new \RuntimeException('Not Found', 404));
-		$this->roomMapper->expects($this->once())->method('delete')->with($room);
+		$this->coSpaceMapper->expects($this->once())->method('delete')->with($coSpace);
 
 		$this->expectException(OnlineMeetingException::class);
 		$this->provider->getMeeting($this->user, 'a1b2-c3');
 	}
 
-	public function testRoomIsKeptWhenServerFails(): void {
+	public function testCoSpaceIsKeptWhenServerFails(): void {
 		$this->configure('https://cms.example.com:445', 'https://join.example.com');
-		$this->roomMapper->method('findForUser')->willReturn(new Room());
+		$this->coSpaceMapper->method('findForUser')->willReturn(new CoSpace());
 		$this->client->method('get')->willThrowException(new \RuntimeException('Internal Server Error', 500));
-		$this->roomMapper->expects($this->never())->method('delete');
+		$this->coSpaceMapper->expects($this->never())->method('delete');
 
 		$this->expectException(OnlineMeetingException::class);
 		$this->provider->getMeeting($this->user, 'a1b2-c3');

@@ -26,7 +26,7 @@ use OCP\DB\Types;
  * @method int getLastUsedAt()
  * @method void setLastUsedAt(int $lastUsedAt)
  */
-class Room extends Entity {
+class CoSpace extends Entity {
 	protected string $userId = '';
 	protected string $cospaceId = '';
 	protected string $name = '';

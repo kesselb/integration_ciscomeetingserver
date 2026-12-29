@@ -14,15 +14,15 @@ use OCP\AppFramework\Db\QBMapper;
 use OCP\IDBConnection;
 
 /**
- * @template-extends QBMapper<Room>
+ * @template-extends QBMapper<CoSpace>
  */
-class RoomMapper extends QBMapper {
+class CoSpaceMapper extends QBMapper {
 	public function __construct(IDBConnection $db) {
-		parent::__construct($db, 'ciscomeetingserver_rooms', Room::class);
+		parent::__construct($db, 'ciscomeetingserver_cospaces', CoSpace::class);
 	}
 
 	/**
-	 * @return list<Room> most recently used first
+	 * @return list<CoSpace> most recently used first
 	 */
 	public function findByUser(string $userId, int $limit): array {
 		$qb = $this->db->getQueryBuilder();
@@ -38,7 +38,7 @@ class RoomMapper extends QBMapper {
 	/**
 	 * @throws DoesNotExistException
 	 */
-	public function findForUser(string $userId, string $cospaceId): Room {
+	public function findForUser(string $userId, string $cospaceId): CoSpace {
 		$qb = $this->db->getQueryBuilder();
 		$qb->select('*')
 			->from($this->getTableName())
