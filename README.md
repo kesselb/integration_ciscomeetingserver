@@ -8,7 +8,7 @@ Create a Cisco Meeting Server space from the Nextcloud Calendar event editor and
 
 ## Configuration
 
-Create an API user on the MMP (`user add <name> api`) and enter it under *Administration settings → Groupware → Cisco Meeting Server*. The section can be delegated to other groups. *Test connection* checks the values in the form before saving.
+Create an API user on the MMP (`user add <name> api`) and enter it under *Administration settings → Online meetings → Cisco Meeting Server*. The section can be delegated to other groups. *Test connection* checks the values in the form before saving.
 
 The same settings via occ:
 

@@ -43,7 +43,7 @@ class Admin implements IDelegatedSettings {
 	}
 
 	public function getSection(): string {
-		return 'groupware';
+		return 'online-meetings';
 	}
 
 	public function getPriority(): int {
