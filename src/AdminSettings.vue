@@ -285,13 +285,11 @@ async function savePresets(): Promise<void> {
 					</NcButton>
 				</div>
 			</fieldset>
-			<div>
+			<NcNoteCard v-if="presetResult" :type="presetResult.type" :text="presetResult.message" />
+			<div class="cms-settings__actions">
 				<NcButton @click="addPreset">
 					{{ t(APP_ID, 'Add preset') }}
 				</NcButton>
-			</div>
-			<NcNoteCard v-if="presetResult" :type="presetResult.type" :text="presetResult.message" />
-			<div class="cms-settings__actions">
 				<NcButton type="submit" variant="primary" :disabled="busy">
 					{{ t(APP_ID, 'Save presets') }}
 				</NcButton>
