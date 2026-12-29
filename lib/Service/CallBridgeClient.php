@@ -17,7 +17,7 @@ use OCP\Http\Client\IResponse;
 /**
  * Client for the Call Bridge API: form-encoded requests, XML responses
  *
- * @psalm-type Connection = array{apiUrl: string, user: string, password: string, verifyTls: bool}
+ * @psalm-type Connection = array{apiUrl: string, user: string, password: string, verifyTls: bool, allowLocalAddress: bool}
  */
 class CallBridgeClient {
 	public function __construct(
@@ -35,6 +35,7 @@ class CallBridgeClient {
 			'user' => $this->appConfig->getAppValueString(ConfigLexicon::API_USER, lazy: true),
 			'password' => $this->appConfig->getAppValueString(ConfigLexicon::API_PASSWORD, lazy: true),
 			'verifyTls' => $this->appConfig->getAppValueBool(ConfigLexicon::VERIFY_TLS, true, lazy: true),
+			'allowLocalAddress' => $this->appConfig->getAppValueBool(ConfigLexicon::ALLOW_LOCAL_ADDRESS, false, lazy: true),
 		];
 	}
 
@@ -82,7 +83,7 @@ class CallBridgeClient {
 		return [
 			'auth' => [$connection['user'], $connection['password']],
 			'verify' => $connection['verifyTls'],
-			'nextcloud' => ['allow_local_address' => true],
+			'nextcloud' => ['allow_local_address' => $connection['allowLocalAddress']],
 			'timeout' => 10,
 		];
 	}

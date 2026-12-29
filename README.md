@@ -19,6 +19,8 @@ occ config:app:set integration_ciscomeetingserver api_password --value=…
 occ config:app:set integration_ciscomeetingserver web_bridge_url --value=https://join.example.com
 occ config:app:set integration_ciscomeetingserver conferences_enabled --value=true
 occ config:app:set integration_ciscomeetingserver display_name --value="ACME Video" # optional
+# Only if the API is on a local or private network address
+occ config:app:set integration_ciscomeetingserver allow_local_address --value=true
 # Only for self-signed certificates
 occ config:app:set integration_ciscomeetingserver verify_tls --value=false
 ```
@@ -57,6 +59,7 @@ occ config:app:set integration_ciscomeetingserver api_user --value=admin
 occ config:app:set integration_ciscomeetingserver api_password --value=admin
 occ config:app:set integration_ciscomeetingserver web_bridge_url --value=http://127.0.0.1:8445
 occ config:app:set integration_ciscomeetingserver conferences_enabled --value=true
+occ config:app:set integration_ciscomeetingserver allow_local_address --value=true
 ```
 
 Join links open a plain page from the mock.

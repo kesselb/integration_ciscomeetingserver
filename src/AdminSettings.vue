@@ -33,6 +33,7 @@ interface AdminConfig {
 	hasPassword: boolean
 	webBridgeUrl: string
 	verifyTls: boolean
+	allowLocalAddress: boolean
 	displayName: string
 	presets: Preset[]
 }
@@ -79,6 +80,7 @@ async function save(): Promise<void> {
 			apiPassword: passwordToSend(),
 			webBridgeUrl: config.value.webBridgeUrl,
 			verifyTls: config.value.verifyTls,
+			allowLocalAddress: config.value.allowLocalAddress,
 			enabled: config.value.enabled,
 			displayName: config.value.displayName,
 		})
@@ -105,6 +107,7 @@ async function test(): Promise<void> {
 			apiUser: config.value.apiUser,
 			apiPassword: passwordToSend(),
 			verifyTls: config.value.verifyTls,
+			allowLocalAddress: config.value.allowLocalAddress,
 		})
 		result.value = {
 			type: 'success',
@@ -217,6 +220,9 @@ async function savePresets(): Promise<void> {
 				:helper-text="t(APP_ID, 'Name users see in the calendar')" />
 			<NcCheckboxRadioSwitch v-model="config.verifyTls" type="switch">
 				{{ t(APP_ID, 'Verify TLS certificate of the API') }}
+			</NcCheckboxRadioSwitch>
+			<NcCheckboxRadioSwitch v-model="config.allowLocalAddress" type="switch">
+				{{ t(APP_ID, 'Allow the API on a local network address') }}
 			</NcCheckboxRadioSwitch>
 			<NcCheckboxRadioSwitch v-model="config.enabled" type="switch">
 				{{ t(APP_ID, 'Offer meetings in the calendar') }}

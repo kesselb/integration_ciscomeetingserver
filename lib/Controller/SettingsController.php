@@ -53,10 +53,11 @@ class SettingsController extends OCSController {
 	 * @param bool $verifyTls Verify the TLS certificate of the Call Bridge API
 	 * @param bool $enabled Offer meetings in the calendar
 	 * @param string $displayName Name users see in the calendar, empty for the default
+	 * @param bool $allowLocalAddress Allow the Call Bridge API on a local or private network address
 	 */
 	#[ApiRoute(verb: 'PUT', url: '/settings')]
 	#[AuthorizedAdminSetting(settings: Admin::class)]
-	public function save(string $apiUrl, string $apiUser, ?string $apiPassword, string $webBridgeUrl, bool $verifyTls, bool $enabled, string $displayName = ''): DataResponse {
+	public function save(string $apiUrl, string $apiUser, ?string $apiPassword, string $webBridgeUrl, bool $verifyTls, bool $enabled, string $displayName = '', bool $allowLocalAddress = false): DataResponse {
 		if (!$this->isValidUrl($apiUrl) || !$this->isValidUrl($webBridgeUrl)) {
 			return new DataResponse(['message' => $this->l10n->t('Please enter valid http(s) URLs.')], Http::STATUS_BAD_REQUEST);
 		}
@@ -76,6 +77,7 @@ class SettingsController extends OCSController {
 		}
 		$this->appConfig->setAppValueString(ConfigLexicon::WEB_BRIDGE_URL, $webBridgeUrl);
 		$this->appConfig->setAppValueBool(ConfigLexicon::VERIFY_TLS, $verifyTls, lazy: true);
+		$this->appConfig->setAppValueBool(ConfigLexicon::ALLOW_LOCAL_ADDRESS, $allowLocalAddress, lazy: true);
 		$this->appConfig->setAppValueBool(ConfigLexicon::ENABLED, $enabled);
 		$this->appConfig->setAppValueString(ConfigLexicon::DISPLAY_NAME, $displayName);
 
@@ -89,10 +91,11 @@ class SettingsController extends OCSController {
 	 * @param string $apiUser API user
 	 * @param string|null $apiPassword Password of the API user, null to use the saved one if the URL is unchanged
 	 * @param bool $verifyTls Verify the TLS certificate of the Call Bridge API
+	 * @param bool $allowLocalAddress Allow the Call Bridge API on a local or private network address
 	 */
 	#[ApiRoute(verb: 'POST', url: '/settings/test')]
 	#[AuthorizedAdminSetting(settings: Admin::class)]
-	public function test(string $apiUrl, string $apiUser, ?string $apiPassword, bool $verifyTls): DataResponse {
+	public function test(string $apiUrl, string $apiUser, ?string $apiPassword, bool $verifyTls, bool $allowLocalAddress = false): DataResponse {
 		if ($apiUrl === '' || !$this->isValidUrl($apiUrl)) {
 			return new DataResponse(['message' => $this->l10n->t('Please enter a valid http(s) URL.')], Http::STATUS_BAD_REQUEST);
 		}
@@ -112,6 +115,7 @@ class SettingsController extends OCSController {
 				'user' => $apiUser,
 				'password' => $apiPassword,
 				'verifyTls' => $verifyTls,
+				'allowLocalAddress' => $allowLocalAddress,
 			], 'system/status');
 		} catch (\Exception $e) {
 			return new DataResponse(['message' => $e->getMessage()], Http::STATUS_BAD_GATEWAY);

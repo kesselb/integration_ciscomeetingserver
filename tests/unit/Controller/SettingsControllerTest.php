@@ -37,6 +37,7 @@ class SettingsControllerTest extends TestCase {
 			'user' => 'apiuser',
 			'password' => 'saved',
 			'verifyTls' => true,
+			'allowLocalAddress' => false,
 		]);
 		$l10n = $this->createMock(IL10N::class);
 		$l10n->method('t')->willReturnArgument(0);
@@ -109,10 +110,10 @@ class SettingsControllerTest extends TestCase {
 	public function testTestReturnsVersion(): void {
 		$this->client->expects($this->once())
 			->method('get')
-			->with(['apiUrl' => self::SAVED_URL, 'user' => 'apiuser', 'password' => 'saved', 'verifyTls' => false], 'system/status')
+			->with(['apiUrl' => self::SAVED_URL, 'user' => 'apiuser', 'password' => 'saved', 'verifyTls' => false, 'allowLocalAddress' => true], 'system/status')
 			->willReturn(new \SimpleXMLElement('<status><softwareVersion>3.10</softwareVersion></status>'));
 
-		$response = $this->controller->test(self::SAVED_URL, 'apiuser', null, false);
+		$response = $this->controller->test(self::SAVED_URL, 'apiuser', null, false, true);
 
 		$this->assertSame(['softwareVersion' => '3.10'], $response->getData());
 	}

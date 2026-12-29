@@ -37,6 +37,7 @@ class Admin implements IDelegatedSettings {
 			'webBridgeUrl' => $this->appConfig->getAppValueString(ConfigLexicon::WEB_BRIDGE_URL),
 			'displayName' => $this->appConfig->getAppValueString(ConfigLexicon::DISPLAY_NAME),
 			'verifyTls' => $this->appConfig->getAppValueBool(ConfigLexicon::VERIFY_TLS, true, lazy: true),
+			'allowLocalAddress' => $this->appConfig->getAppValueBool(ConfigLexicon::ALLOW_LOCAL_ADDRESS, false, lazy: true),
 			'presets' => array_values($this->presetStore->all()),
 		]);
 

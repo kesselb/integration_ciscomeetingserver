@@ -69,6 +69,7 @@ class ConferenceProviderTest extends TestCase {
 		$this->appConfig->method('getAppValueBool')->willReturnMap([
 			[ConfigLexicon::ENABLED, false, false, $this->enabled],
 			[ConfigLexicon::VERIFY_TLS, true, true, true],
+			[ConfigLexicon::ALLOW_LOCAL_ADDRESS, false, true, false],
 		]);
 	}
 
@@ -117,6 +118,7 @@ class ConferenceProviderTest extends TestCase {
 			->method('post')
 			->with('https://cms.example.com:445/api/v1/coSpaces', $this->callback(fn (array $options): bool
 				=> $options['auth'] === ['apiuser', 'secret']
+				&& $options['nextcloud']['allow_local_address'] === false
 				&& $options['form_params'] === ['name' => 'Weekly sync', 'requireCallId' => 'true']))
 			->willReturn($this->response('/api/v1/coSpaces/a1b2-c3'));
 		$this->client->expects($this->once())

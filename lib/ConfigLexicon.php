@@ -22,6 +22,7 @@ class ConfigLexicon implements ILexicon {
 	public const API_PASSWORD = 'api_password';
 	public const WEB_BRIDGE_URL = 'web_bridge_url';
 	public const VERIFY_TLS = 'verify_tls';
+	public const ALLOW_LOCAL_ADDRESS = 'allow_local_address';
 	public const DISPLAY_NAME = 'display_name';
 	public const PRESETS = 'presets';
 
@@ -39,6 +40,7 @@ class ConfigLexicon implements ILexicon {
 			new Entry(self::DISPLAY_NAME, ValueType::STRING, '', 'Name users see in the calendar, empty for "Cisco Meeting Server"'),
 			new Entry(self::PRESETS, ValueType::ARRAY, [], 'Kinds of meetings users can pick from, see the README'),
 			new Entry(self::VERIFY_TLS, ValueType::BOOL, true, 'Verify the TLS certificate of the Call Bridge API', lazy: true),
+			new Entry(self::ALLOW_LOCAL_ADDRESS, ValueType::BOOL, false, 'Allow the Call Bridge API on a local or private network address', lazy: true),
 		];
 	}
 
