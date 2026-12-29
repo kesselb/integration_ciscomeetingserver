@@ -9,7 +9,7 @@
 	<name>Cisco Meeting Server integration</name>
 	<summary>Online meetings on Cisco Meeting Server for calendar events</summary>
 	<description>Create a Cisco Meeting Server space from the calendar event editor and add its join link to the event.</description>
-	<version>1.0.0</version>
+	<version>1.0.1</version>
 	<licence>AGPL-3.0-or-later</licence>
 	<author mail="example@example.com" homepage="https://example.com">Example</author>
 	<namespace>CiscoMeetingServer</namespace>
